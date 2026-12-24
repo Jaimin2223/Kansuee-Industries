@@ -392,7 +392,7 @@ function Stats() {
         {stats.map(([value, label], i) => (
           <div key={label} className="relative min-w-0 px-2 text-center lg:px-4 xl:px-6 lg:after:absolute lg:after:right-0 lg:after:top-5 lg:after:h-[76%] lg:after:w-px lg:after:bg-white/20 lg:last:after:hidden">
             <motion.div initial={false} animate={inView || reduceMotion ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 8, scale: 0.94 }} transition={{ duration: reduceMotion ? 0 : 0.45, ease: easeOut }}>
-              <Image src={`/images/stats-icon-${i + 3}.png`} alt="" width={30} height={30} className="mx-auto mb-3 size-[30px] object-contain" />
+              <Image src={i === 5 ? "/images/stats-globe-new.png" : `/images/stats-icon-${i + 3}.png`} alt="" width={30} height={30} className="mx-auto mb-3 size-[30px] object-contain" />
             </motion.div>
             <div className="whitespace-nowrap text-[clamp(22px,5.8vw,32px)] font-extrabold leading-tight tracking-tight text-white tabular-nums lg:text-[clamp(22px,2.4vw,34px)]"><AnimatedCounter value={value} progress={progress} /></div>
             <span aria-hidden="true" className="mx-auto mt-3 block h-[3px] w-7 rounded-full bg-[var(--gold)]" />
