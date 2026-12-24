@@ -1,8 +1,7 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Image from "next/image";
-import { animate, AnimatePresence, motion, MotionConfig, useInView, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import { animate, AnimatePresence, motion, MotionConfig, useInView, useMotionValue, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
 import {
   ArrowRight,
   ChevronDown,
@@ -15,11 +14,8 @@ import {
   Target,
   X,
 } from "lucide-react";
-import { PointerEvent, ReactNode, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
 import { siteAssets } from "@/data/site-assets";
-import type { TapeModel } from "./tape-scene";
-
-const TapeScene = dynamic(() => import("./tape-scene"), { ssr: false });
 
 const navItems = ["Home", "About Us", "Products", "Industries Served", "Become a Distributor", "Private Labelling", "Gallery", "Contact Us"];
 
@@ -42,26 +38,10 @@ function formatCounterValue(value: string, amount: number) {
   return `${formattedAmount}${suffix}`;
 }
 
-function AnimatedCounter({ value }: { value: string }) {
-  const counterRef = useRef<HTMLSpanElement>(null);
-  const isInView = useInView(counterRef, { once: true, amount: 0.1 });
-  const reduceMotion = useReducedMotion();
-  const targetValue = Number(value.replace(/\D/g, ""));
-  const [displayValue, setDisplayValue] = useState(() => formatCounterValue(value, 0));
-
-  useEffect(() => {
-    if (!isInView) return;
-
-    const controls = animate(0, targetValue, {
-      duration: reduceMotion ? 0 : targetValue >= 5000 ? 2.2 : 1.6,
-      ease: [0.22, 1, 0.36, 1],
-      onUpdate: (latest) => setDisplayValue(formatCounterValue(value, latest)),
-    });
-
-    return () => controls.stop();
-  }, [isInView, reduceMotion, targetValue, value]);
-
-  return <span ref={counterRef} aria-label={value}>{displayValue}</span>;
+function AnimatedCounter({ value, progress }: { value: string; progress: MotionValue<number> }) {
+  const target = Number(value.replace(/\D/g, ""));
+  const display = useTransform(progress, (fraction) => formatCounterValue(value, target * fraction));
+  return <motion.span aria-label={value}>{display}</motion.span>;
 }
 
 const footerQuickLinks = [
@@ -116,28 +96,49 @@ const footerSocials = [
   [FacebookMark, "Facebook"],
 ] as const;
 
-type RevealDirection = "top" | "bottom" | "left" | "right";
+const motionQuery = "(prefers-reduced-motion: reduce)";
+const ReducedMotion = createContext(false);
+const useReducedMotion = () => useContext(ReducedMotion);
+const prefersReducedMotion = () => window.matchMedia(motionQuery).matches;
+const serverMotionPreference = () => false;
 
-function Reveal({ children, className = "", delay = 0, y = 42, direction = "bottom", wipe = false }: { children: ReactNode; className?: string; delay?: number; y?: number; direction?: RevealDirection; wipe?: boolean }) {
+function subscribeToMotionPreference(update: () => void) {
+  const query = window.matchMedia(motionQuery);
+  query.addEventListener("change", update);
+  return () => query.removeEventListener("change", update);
+}
+
+const easeOut = [0.22, 1, 0.36, 1] as const;
+const viewport = { once: true, margin: "0px 0px -12px 0px" } as const;
+const entrances = {
+  heading: { y: 24 },
+  rise: { y: 14 },
+  card: { y: 22, scale: 0.975 },
+  map: { scale: 0.955 },
+  left: { x: -38 },
+  right: { x: 38 },
+};
+type Entrance = keyof typeof entrances;
+const settled = { opacity: 1, x: 0, y: 0, scale: 1 };
+
+// Keep section backgrounds and anchor positions fixed. Only the content enters.
+function revealProps(reduce: boolean, effect: Entrance, delay = 0) {
+  return {
+    initial: { opacity: 0, ...entrances[effect] },
+    animate: reduce ? settled : undefined,
+    whileInView: settled,
+    viewport,
+    transition: reduce ? { duration: 0 } : {
+      duration: effect === "rise" ? 0.55 : 0.78, ease: easeOut, delay,
+    },
+  };
+}
+
+function Reveal({ children, className, effect = "rise", delay }: {
+  children: ReactNode; className?: string; effect?: Entrance; delay?: number;
+}) {
   const reduce = useReducedMotion();
-  const entrance = {
-    top: { x: 0, y: -y, rotateX: -7, rotateY: 0 },
-    bottom: { x: 0, y, rotateX: 7, rotateY: 0 },
-    left: { x: -y, y: 12, rotateX: 0, rotateY: -8 },
-    right: { x: y, y: 12, rotateX: 0, rotateY: 8 },
-  }[direction];
-  return (
-    <motion.div
-      className={className}
-      style={{ transformPerspective: 1100 }}
-      initial={reduce ? false : { opacity: 0, ...entrance, scale: 0.97, ...(wipe ? { clipPath: "inset(0 100% 0 0 round 8px)" } : {}) }}
-      whileInView={reduce ? undefined : { opacity: 1, x: 0, y: 0, rotateX: 0, rotateY: 0, scale: 1, ...(wipe ? { clipPath: "inset(0 0% 0 0 round 8px)" } : {}) }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={{ duration: 0.85, delay, ease: [0.22, 1, 0.36, 1] }}
-    >
-      {children}
-    </motion.div>
-  );
+  return <motion.div className={className} {...revealProps(reduce, effect, delay)}>{children}</motion.div>;
 }
 
 function Kicker({ children, centered = false }: { children: ReactNode; centered?: boolean }) {
@@ -152,13 +153,14 @@ function Logo() {
   return (
     <a href="#home" aria-label="Kansuee home" className="group inline-flex items-center gap-3">
       <div className="relative h-[68px] w-[98px] overflow-hidden">
-        <Image src={siteAssets.logo} alt="Kansuee" width={98} height={68} loading="eager" fetchPriority="high" className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-105" />
+        <Image src={siteAssets.logo} alt="Kansuee" width={98} height={68} loading="eager" fetchPriority="high" className="h-full w-full object-contain transition-transform duration-500 motion-safe:group-hover:scale-105" />
       </div>
     </a>
   );
 }
 
 function Navbar({ ready }: { ready: boolean }) {
+  const reduce = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -189,8 +191,8 @@ function Navbar({ ready }: { ready: boolean }) {
       <motion.header
         initial={{ y: -110 }}
         animate={{ y: ready ? 0 : -110 }}
-        transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-        className={`fixed inset-x-0 top-0 z-50 h-[82px] border-b transition-all duration-500 ${scrolled ? "border-black/5 bg-[rgba(255,255,255,0.8)] shadow-[0_8px_40px_rgba(0,50,30,.08)]" : "border-transparent bg-[rgba(255,255,255,0.8)]"}`}
+        transition={{ duration: reduce ? 0 : 0.7, ease: easeOut }}
+        className={`fixed inset-x-0 top-0 z-50 h-[82px] border-b transition-[background-color,border-color,box-shadow] duration-500 ${scrolled ? "border-black/5 bg-[rgba(255,255,255,0.8)] shadow-[0_8px_40px_rgba(0,50,30,.08)]" : "border-transparent bg-[rgba(255,255,255,0.8)]"}`}
       >
         <div className="mx-auto flex h-full w-[min(calc(100%-3rem),1520px)] items-center justify-between gap-4 lg:w-[min(calc(100%-6rem),1520px)]">
           <Logo />
@@ -200,7 +202,7 @@ function Navbar({ ready }: { ready: boolean }) {
                 key={item}
                 initial={false}
                 animate={{ opacity: ready ? 1 : 0, y: ready ? 0 : -8 }}
-                transition={{ duration: 0.45, delay: ready ? index * 0.035 : 0 }}
+                transition={reduce ? { duration: 0 } : { duration: 0.45, delay: ready ? index * 0.035 : 0 }}
                 href={item === "Home" ? "#home" : item === "Products" ? "#products" : item === "Contact Us" ? "#contact" : item === "About Us" ? "#about" : "#contact"}
                 className={`relative flex items-center gap-1 whitespace-nowrap py-3 text-[11px] font-bold transition-colors xl:text-[12px] 2xl:text-[13px] ${scrolled ? "text-[#141814] hover:text-[var(--forest)]" : "text-[#141814] hover:text-[var(--forest)]"} ${index === 0 ? "text-[var(--forest)] after:absolute after:inset-x-0 after:-bottom-1 after:h-0.5 after:bg-[var(--forest)]" : ""}`}
               >
@@ -223,12 +225,12 @@ function Navbar({ ready }: { ready: boolean }) {
       </motion.header>
       <AnimatePresence>
         {open && (
-          <motion.div role="dialog" aria-modal="true" aria-label="Navigation" className="fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-[var(--forest-dark)] text-white lg:hidden" initial={{ clipPath: "circle(0% at 92% 5%)" }} animate={{ clipPath: "circle(150% at 92% 5%)" }} exit={{ clipPath: "circle(0% at 92% 5%)" }} transition={{ duration: 0.7, ease: [0.76, 0, 0.24, 1] }}>
+          <motion.div role="dialog" aria-modal="true" aria-label="Navigation" className="fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-[var(--forest-dark)] text-white lg:hidden" initial={{ clipPath: "circle(0% at 92% 5%)" }} animate={{ clipPath: "circle(150% at 92% 5%)" }} exit={{ clipPath: "circle(0% at 92% 5%)" }} transition={{ duration: reduce ? 0 : 0.7, ease: [0.76, 0, 0.24, 1] }}>
             <div className="flex min-h-full flex-col p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-10">
               <div className="flex shrink-0 items-center justify-between"><div onClick={() => setOpen(false)}><Logo /></div><button onClick={() => setOpen(false)} aria-label="Close navigation" className="grid size-12 place-items-center rounded-full bg-white text-black"><X /></button></div>
               <nav className="my-auto flex flex-col gap-3 py-4">
                 {navItems.map((item, index) => (
-                  <motion.a key={item} href={item === "Home" ? "#home" : item === "Products" ? "#products" : item === "About Us" ? "#about" : "#contact"} onClick={() => setOpen(false)} initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 + index * 0.055 }} className="display-font border-b border-white/10 py-3 text-3xl sm:text-4xl">
+                  <motion.a key={item} href={item === "Home" ? "#home" : item === "Products" ? "#products" : item === "About Us" ? "#about" : "#contact"} onClick={() => setOpen(false)} initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={reduce ? { duration: 0 } : { delay: 0.15 + index * 0.055 }} className="display-font border-b border-white/10 py-3 text-3xl sm:text-4xl">
                     {item}
                   </motion.a>
                 ))}
@@ -243,14 +245,36 @@ function Navbar({ ready }: { ready: boolean }) {
 
 function Hero({ ready }: { ready: boolean }) {
   const ref = useRef<HTMLElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const reduce = useReducedMotion();
+  const onScreen = useInView(ref, { margin: "80px 0px" });
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const copyY = useTransform(scrollYProgress, [0, 1], [0, -65]);
+  const copyY = useTransform(scrollYProgress, [0, 0.65], [0, -38]);
+  const videoScale = useTransform(scrollYProgress, [0, 1], [1, 1.12]);
+  const videoY = useTransform(scrollYProgress, [0, 1], ["0%", "5%"]);
+
+  useEffect(() => {
+    const player = video.current;
+    if (!player) return;
+    if (reduce || !onScreen) player.pause();
+    else if (player.paused) void player.play().catch(() => {});
+  }, [reduce, onScreen]);
+
+  function intro(delay: number, y: number) {
+    const start = { opacity: 0, y };
+    return {
+      initial: start,
+      animate: ready ? { opacity: 1, y: 0 } : start,
+      transition: reduce ? { duration: 0 } : { duration: 0.72, ease: easeOut, delay },
+    };
+  }
 
   return (
     <section id="home" ref={ref} className="relative h-screen min-h-[360px] overflow-hidden supports-[height:100dvh]:h-[100dvh]">
-      <div className="absolute inset-0">
+      <motion.div className="absolute inset-0" style={{ scale: reduce ? 1 : videoScale, y: reduce ? 0 : videoY }}>
         <video
-          autoPlay
+          ref={video}
+          autoPlay={onScreen && !reduce}
           muted
           loop
           playsInline
@@ -260,20 +284,20 @@ function Hero({ ready }: { ready: boolean }) {
         >
           <source src={siteAssets.heroVideo} type="video/mp4" />
         </video>
-      </div>
+      </motion.div>
       <div className="absolute inset-0 bg-[linear-gradient(271.43deg,rgba(23,107,58,0.1)_36.71%,rgba(0,0,0,0.65)_96.43%)]" />
       <div className="noise absolute inset-0 opacity-10 mix-blend-soft-light" />
-      <motion.div style={{ y: copyY }} className="section-shell relative z-10 flex h-full items-center justify-center pt-[82px] text-center text-white">
+      <motion.div style={{ y: reduce ? 0 : copyY }} className="section-shell relative z-10 flex h-full items-center justify-center pt-[82px] text-center text-white">
         <div className="flex max-w-[820px] flex-col items-center">
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }} transition={{ duration: 0.8, delay: 0.1 }} className="mb-3 flex items-center justify-center gap-2 text-[8px] font-bold uppercase tracking-[0.08em] sm:mb-5 sm:text-[11px] lg:text-[13px]">
+          <motion.div {...intro(0.03, 12)} className="mb-3 flex items-center justify-center gap-2 text-[8px] font-bold uppercase tracking-[0.08em] sm:mb-5 sm:text-[11px] lg:text-[13px]">
             <span className="h-[2px] w-8 bg-[var(--lime)]" /> Kansuee Industries Pvt. Ltd.
           </motion.div>
-          <h1 className="display-font text-balance text-[clamp(1.55rem,2.8vw,3rem)] font-bold leading-[1.08] tracking-[-0.035em]">
-            <motion.span className="block" initial={{ opacity: 0, y: 38 }} animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 38 }} transition={{ duration: 0.8, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}>Manufacturer of Reliable</motion.span>
-            <motion.span className="block" initial={{ opacity: 0, y: 34 }} animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 34 }} transition={{ duration: 0.8, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}>Hardware <span className="text-white">&amp;</span> <span className="text-[rgba(187,215,1,1)]">Stationery Solutions</span></motion.span>
+          <h1 className="display-font overflow-clip [overflow-clip-margin:0.2em] text-balance text-[clamp(1.55rem,2.8vw,3rem)] font-bold leading-[1.08] tracking-[-0.035em]">
+            <motion.span className="block" {...intro(0.1, 26)}>Manufacturer of Reliable</motion.span>
+            <motion.span className="block" {...intro(0.2, 32)}>Hardware <span className="text-white">&amp;</span> <span className="text-[rgba(187,215,1,1)]">Stationery Solutions</span></motion.span>
           </h1>
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: ready ? 1 : 0 }} transition={{ delay: 0.5, duration: 0.8 }} className="mt-3 text-[8px] font-medium text-white/80 sm:mt-4 sm:text-[11px] lg:text-sm">Built on Trust&nbsp; | &nbsp;Driven by Quality&nbsp; | &nbsp;Powered by Technology</motion.p>
-          <motion.a href="#contact" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: ready ? 1 : 0, scale: ready ? 1 : 0.9 }} transition={{ delay: 0.65, type: "spring", stiffness: 130 }} whileHover={{ scale: 1.04, boxShadow: "0 18px 70px rgba(187,215,1,.32)" }} whileTap={{ scale: 0.98 }} className="mt-4 inline-flex h-[38px] min-w-[150px] items-center justify-center gap-3 rounded-md bg-[rgba(187,215,1,1)] px-5 text-[10px] font-black text-black sm:h-[46px] sm:min-w-[180px] sm:text-xs lg:h-[54px] lg:min-w-[230px] lg:gap-5 lg:text-base">ENQUIRY NOW <ArrowRight size={16} /></motion.a>
+          <motion.p {...intro(0.3, 12)} className="mt-3 text-[8px] font-medium text-white/80 sm:mt-4 sm:text-[11px] lg:text-sm">Built on Trust&nbsp; | &nbsp;Driven by Quality&nbsp; | &nbsp;Powered by Technology</motion.p>
+          <motion.a href="#contact" {...intro(0.37, 10)} whileHover={reduce ? undefined : { scale: 1.035, transition: { duration: 0.2 } }} whileTap={reduce ? undefined : { scale: 0.98 }} className="mt-4 inline-flex h-[38px] min-w-[150px] items-center justify-center gap-3 rounded-md bg-[rgba(187,215,1,1)] px-5 text-[10px] font-black text-black transition-shadow duration-300 hover:shadow-[0_18px_70px_rgba(187,215,1,.32)] sm:h-[46px] sm:min-w-[180px] sm:text-xs lg:h-[54px] lg:min-w-[230px] lg:gap-5 lg:text-base">ENQUIRY NOW <ArrowRight size={16} /></motion.a>
         </div>
       </motion.div>
     </section>
@@ -300,9 +324,20 @@ function About() {
     const image = images[positions[slot]];
     return (
       <button type="button" onClick={() => swapWithCenter(slot)} disabled={slot === 1} aria-label={slot === 1 ? image.alt : `Move ${image.alt} to center`} className="relative block h-full w-full overflow-hidden rounded-lg disabled:cursor-default">
-        <motion.div key={image.src} initial={reduceMotion ? false : { opacity: 0.5, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: reduceMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }} className="absolute inset-0">
-          <Image src={image.src} alt={image.alt} fill sizes={sizes} className="object-cover transition-transform duration-700 motion-safe:group-hover:scale-[1.03]" />
-        </motion.div>
+        <AnimatePresence>
+          <motion.div
+            key={image.src}
+            className="absolute inset-0"
+            initial={{ opacity: 0.35, scale: 1.12, x: `${(slot - 1) * 5}%` }}
+            animate={reduceMotion ? { opacity: 1, scale: 1, x: "0%" } : undefined}
+            whileInView={{ opacity: 1, scale: 1, x: "0%" }}
+            viewport={viewport}
+            exit={{ opacity: 0, scale: 1.04, transition: { duration: reduceMotion ? 0 : 0.38 } }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.88, delay: slot * 0.055, ease: easeOut }}
+          >
+            <Image src={image.src} alt={image.alt} fill sizes={sizes} className="object-cover transition-transform duration-700 motion-safe:group-hover:scale-[1.03]" />
+          </motion.div>
+        </AnimatePresence>
       </button>
     );
   }
@@ -310,19 +345,21 @@ function About() {
     <section id="about" className="overflow-hidden py-10 lg:pb-5 lg:pt-16">
       <div className="mx-auto w-[min(calc(100%-3rem),1520px)] lg:w-[min(calc(100%-6rem),1520px)]">
         <div className="grid gap-5 lg:grid-cols-[330px_1fr] lg:items-start lg:gap-[0px]">
-          <Reveal direction="left"><Kicker>About Kansuee</Kicker></Reveal>
-          <Reveal direction="top" delay={0.08}><h2 className="display-font text-[34px] leading-[1.08] text-[var(--forest-dark)] sm:text-[40px] lg:text-[42px]">Reliable Adhesive Tapes And Stationery Solutions For Every Industry.</h2></Reveal>
+          <Reveal><Kicker>About Kansuee</Kicker></Reveal>
+          <Reveal effect="heading" delay={0.06}><h2 className="display-font text-[34px] leading-[1.08] text-[var(--forest-dark)] sm:text-[40px] lg:text-[42px]">Reliable Adhesive Tapes And Stationery Solutions For Every Industry.</h2></Reveal>
         </div>
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-[0.72fr_1.45fr_0.72fr] lg:items-start lg:gap-6">
-          <Reveal className="sm:col-span-1" direction="left" y={60}>
+          <div className="sm:col-span-1">
             <div className="group relative aspect-[3/4] overflow-hidden rounded-lg about-card-shadow lg:h-[clamp(260px,28vw,410px)] lg:aspect-auto">{galleryImage(0, "(max-width:640px) 100vw, 25vw")}</div>
-            <a href="#products" className="mt-7 inline-flex h-[54px] w-full items-center justify-center gap-5 rounded-md bg-[var(--forest)] px-7 text-sm font-bold text-white shadow-md transition hover:-translate-y-1 hover:bg-[var(--forest-dark)] sm:w-auto sm:min-w-[260px]">Know More About Us <ArrowRight size={17} /></a>
-          </Reveal>
-          <motion.div className="sm:col-span-1" initial={false} whileInView={{ y: [8, 0] }} viewport={{ once: true }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}><div className="relative aspect-[1.25/1] overflow-hidden rounded-lg about-card-shadow lg:h-[clamp(320px,33vw,480px)] lg:aspect-auto">{galleryImage(1, "(max-width:640px) 100vw, 48vw")}</div></motion.div>
-          <Reveal direction="right" delay={0.2} className="sm:col-span-2 lg:col-span-1">
+            <a href="#products" className="mt-7 inline-flex h-[54px] w-full items-center justify-center gap-5 rounded-md bg-[var(--forest)] px-7 text-sm font-bold text-white shadow-md transition motion-safe:hover:-translate-y-1 hover:bg-[var(--forest-dark)] sm:w-auto sm:min-w-[260px]">Know More About Us <ArrowRight size={17} /></a>
+          </div>
+          <div className="sm:col-span-1">
+            <div className="relative aspect-[1.25/1] overflow-hidden rounded-lg about-card-shadow lg:h-[clamp(320px,33vw,480px)] lg:aspect-auto">{galleryImage(1, "(max-width:640px) 100vw, 48vw")}</div>
+          </div>
+          <div className="sm:col-span-2 lg:col-span-1">
             <div className="group relative aspect-[4/3] overflow-hidden rounded-lg about-card-shadow lg:h-[clamp(150px,16vw,230px)] lg:aspect-auto">{galleryImage(2, "(max-width:1024px) 100vw, 25vw")}</div>
-            <div className="mt-7"><span className="mb-5 block h-[3px] w-12 bg-[var(--gold)]" /><p className="text-[13px] leading-[1.65] text-[#425149] lg:text-[15px]">Our advanced manufacturing capabilities, quality processes and focus on innovation ensure reliable, high-performance products for diverse applications.</p></div>
-          </Reveal>
+            <Reveal className="mt-7" delay={0.08}><span className="mb-5 block h-[3px] w-12 bg-[var(--gold)]" /><p className="text-[13px] leading-[1.65] text-[#425149] lg:text-[15px]">Our advanced manufacturing capabilities, quality processes and focus on innovation ensure reliable, high-performance products for diverse applications.</p></Reveal>
+          </div>
         </div>
       </div>
     </section>
@@ -333,17 +370,17 @@ function Stats() {
   const sectionRef = useRef<HTMLElement>(null);
   const inView = useInView(sectionRef, { once: true, amount: 0.25 });
   const reduceMotion = useReducedMotion();
-  const [progress, setProgress] = useState(0);
+  const progress = useMotionValue(0);
 
   useEffect(() => {
-    if (!inView) return;
-    const controls = animate(0, 1, {
-      duration: reduceMotion ? 0 : 2,
-      ease: "linear",
-      onUpdate: setProgress,
-    });
+    if (reduceMotion) {
+      progress.jump(1);
+      return;
+    }
+    if (!inView || progress.get() === 1) return;
+    const controls = animate(progress, 1, { duration: 2, ease: "linear" });
     return () => controls.stop();
-  }, [inView, reduceMotion]);
+  }, [inView, reduceMotion, progress]);
 
   return (
     <section ref={sectionRef} aria-label="Kansuee at a glance" className="relative isolate overflow-hidden bg-[#00462d] py-10 sm:py-14 lg:py-[70px]">
@@ -354,10 +391,10 @@ function Stats() {
       <div className="mx-auto grid w-[min(calc(100%-2rem),1400px)] grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-6 lg:gap-x-0 lg:gap-y-0">
         {stats.map(([value, label], i) => (
           <div key={label} className="relative min-w-0 px-2 text-center lg:px-4 xl:px-6 lg:after:absolute lg:after:right-0 lg:after:top-5 lg:after:h-[76%] lg:after:w-px lg:after:bg-white/20 lg:last:after:hidden">
-            <motion.div initial={false} animate={inView ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 12, scale: 0.85 }} transition={{ duration: reduceMotion ? 0 : 0.45 }}>
+            <motion.div initial={false} animate={inView || reduceMotion ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 8, scale: 0.94 }} transition={{ duration: reduceMotion ? 0 : 0.45, ease: easeOut }}>
               <Image src={`/images/stats-icon-${i + 3}.png`} alt="" width={30} height={30} className="mx-auto mb-3 size-[30px] object-contain" />
             </motion.div>
-            <div className="whitespace-nowrap text-[clamp(22px,5.8vw,32px)] font-extrabold leading-tight tracking-tight text-white tabular-nums lg:text-[clamp(22px,2.4vw,34px)]"><span aria-label={value}>{formatCounterValue(value, Number(value.replace(/\D/g, "")) * progress)}</span></div>
+            <div className="whitespace-nowrap text-[clamp(22px,5.8vw,32px)] font-extrabold leading-tight tracking-tight text-white tabular-nums lg:text-[clamp(22px,2.4vw,34px)]"><AnimatedCounter value={value} progress={progress} /></div>
             <span aria-hidden="true" className="mx-auto mt-3 block h-[3px] w-7 rounded-full bg-[var(--gold)]" />
             <div className="mx-auto mt-3 max-w-[116px] text-[10px] font-bold uppercase leading-[1.4] tracking-[0.08em] text-white">{label}</div>
           </div>
@@ -380,18 +417,15 @@ function HoverTilt({ children }: { children: ReactNode }) {
     y.set(((event.clientX - bounds.left) / bounds.width - 0.5) * 8);
   }
   function reset() { x.set(0); y.set(0); }
-  return <motion.div className="h-full" onPointerMove={move} onPointerLeave={reset} style={{ transformPerspective: 1100, rotateX, rotateY }}>{children}</motion.div>;
+  return <motion.div className="h-full" onPointerMove={move} onPointerLeave={reset} style={reduce ? { transform: "none" } : { transformPerspective: 1100, rotateX, rotateY }}>{children}</motion.div>;
 }
 
-type Product = { title: string; image: string; model?: TapeModel; description: string };
+type Product = { title: string; image: string; description: string };
 
-function ProductVisual({ product, index, active }: { product: Product; index: number; active: boolean }) {
-  const reduceMotion = useReducedMotion();
-  const [ready, setReady] = useState(false);
+function ProductVisual({ product, active }: { product: Product; active: boolean }) {
   return (
     <>
-      <Image src={product.image} alt={product.title} fill sizes="(max-width:640px) 80vw, 25vw" className={`object-contain transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-translate-y-10 motion-safe:group-hover:rotate-[-10deg] motion-safe:group-hover:scale-125 motion-safe:group-focus-within:-translate-y-10 motion-safe:group-focus-within:rotate-[-10deg] motion-safe:group-focus-within:scale-125 ${active ? "motion-safe:-translate-y-6 motion-safe:rotate-[-8deg] motion-safe:scale-110" : ""} ${ready ? "opacity-0" : ""}`} />
-      {product.model && !reduceMotion && <TapeScene model={product.model} index={index} active={active} onReady={() => setReady(true)} />}
+      <Image src={product.image} alt={product.title} fill sizes="(max-width:640px) 80vw, 25vw" className={`object-contain transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-translate-y-10 motion-safe:group-hover:rotate-[-10deg] motion-safe:group-hover:scale-125 motion-safe:group-focus-within:-translate-y-10 motion-safe:group-focus-within:rotate-[-10deg] motion-safe:group-focus-within:scale-125 ${active ? "motion-safe:-translate-y-6 motion-safe:rotate-[-8deg] motion-safe:scale-110" : ""}`} />
     </>
   );
 }
@@ -402,9 +436,9 @@ function Products() {
   const [touchProduct, setTouchProduct] = useState<string | null>(null);
   const products: Product[] = division === "hardware"
     ? [
-      { title: "BOPP Packaging Tape", image: "/images/product-bopp-transparent.png", model: "packing", description: "Strong, durable and reliable tapes for packaging and sealing needs." },
-      { title: "Masking & Insulation Tapes", image: "/images/product-masking-new.png", model: "masking", description: "Versatile, high-performance tapes for industrial and general applications." },
-      { title: "Stationery Products", image: "/images/product-third-new.png", model: "blue", description: "Everyday stationery essentials for offices, schools and institutions." },
+      { title: "BOPP Packaging Tape", image: "/images/product-bopp-transparent.png", description: "Strong, durable and reliable tapes for packaging and sealing needs." },
+      { title: "Masking & Insulation Tapes", image: "/images/product-masking-new.png", description: "Versatile, high-performance tapes for industrial and general applications." },
+      { title: "Stationery Products", image: "/images/product-third-new.png", description: "Everyday stationery essentials for offices, schools and institutions." },
     ]
     : [
       // { title: "Stationery Products", image: "/images/product-notebooks-transparent.png", description: "Everyday stationery essentials for offices, schools and institutions." },
@@ -413,7 +447,7 @@ function Products() {
   return (
     <section id="products" className="relative overflow-hidden pb-16 pt-10 lg:py-14">
       <div className="mx-auto w-[min(calc(100%-3rem),1160px)]">
-        <Reveal direction="top" className="text-center">
+        <Reveal effect="heading" className="text-center">
           <p className="mx-auto mb-3 w-fit rounded-full border border-[#dce7df] bg-[#f2f7f3] px-4 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--forest)]">● Our Product Divisions</p>
           <h2 className="display-font text-balance text-[30px] leading-tight text-[var(--forest-dark)] sm:text-[42px]">Two Divisions. One <span className="text-[var(--forest)]">Commitment To Quality.</span></h2>
           <p className="mx-auto mt-3 max-w-[620px] text-[14px] leading-6 text-[#536058]">A focused range of industrial adhesive tapes and everyday stationery, designed for businesses and institutions.</p>
@@ -427,15 +461,15 @@ function Products() {
             </button>
           ))}
         </div>
-        <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={division} initial={{ opacity: 0, y: reduceMotion ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduceMotion ? 0 : -10 }} transition={{ duration: reduceMotion ? 0 : 0.22 }} className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <AnimatePresence mode="wait">
+        <motion.div key={division} exit={{ opacity: 0, y: reduceMotion ? 0 : -10 }} transition={{ duration: reduceMotion ? 0 : 0.22 }} className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {products.map((product, i) => (
-            <motion.div key={product.title} className="relative hover:z-20 focus-within:z-20" style={{ transformPerspective: 1000 }} initial={reduceMotion ? false : { opacity: 0, x: i === 0 ? -32 : i === 2 ? 32 : 0, y: 24, rotateY: i === 0 ? -8 : i === 2 ? 8 : 0, rotateX: 6 }} whileInView={{ opacity: 1, x: 0, y: 0, rotateX: 0, rotateY: 0 }} viewport={{ once: true, amount: 0.15 }} transition={{ duration: reduceMotion ? 0 : 0.7, delay: reduceMotion ? 0 : i * 0.12, ease: [0.22, 1, 0.36, 1] }}>
+            <Reveal key={product.title} effect="card" delay={i * 0.07} className="relative hover:z-20 focus-within:z-20">
               <HoverTilt>
               <article className="group relative flex h-full min-h-[340px] flex-col items-center rounded-[14px] border border-[#e3e9e4] bg-white px-5 pb-5 pt-7 shadow-[0_6px_20px_rgba(0,60,40,.07)] transition-[background-color,box-shadow] duration-500 hover:z-10 hover:bg-[rgba(187,215,1,1)] hover:shadow-[0_14px_32px_rgba(0,60,40,.14)] focus-within:z-10 focus-within:bg-[rgba(187,215,1,1)]">
                 <span aria-hidden="true" className="pointer-events-none absolute inset-x-4 top-0 h-px origin-center scale-x-0 bg-gradient-to-r from-transparent via-white to-transparent transition-transform duration-500 group-hover:scale-x-100 group-focus-within:scale-x-100" />
                 <button type="button" aria-label={`Preview ${product.title}`} aria-pressed={touchProduct === product.title} onClick={() => setTouchProduct(current => current === product.title ? null : product.title)} className="relative mb-4 h-[170px] w-full [@media(hover:hover)]:pointer-events-none">
-                  <ProductVisual product={product} index={i} active={touchProduct === product.title} />
+                  <ProductVisual product={product} active={touchProduct === product.title} />
                 </button>
                 <h3 style={{ fontFamily: "var(--font-manrope), sans-serif" }} className="text-[19px] font-extrabold text-[var(--forest)]">{product.title}</h3>
                 <div className="grid w-full grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-500 group-hover:grid-rows-[1fr] group-hover:opacity-100 group-focus-within:grid-rows-[1fr] group-focus-within:opacity-100 [@media(hover:none)]:grid-rows-[1fr] [@media(hover:none)]:opacity-100">
@@ -446,7 +480,7 @@ function Products() {
                 </div>
               </article>
               </HoverTilt>
-            </motion.div>
+            </Reveal>
           ))}
         </motion.div>
         </AnimatePresence>
@@ -456,25 +490,31 @@ function Products() {
   );
 }
 
+const MotionImage = motion.create(Image);
+
 function MissionVision() {
+  const ref = useRef<HTMLElement>(null);
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
+  // Keep the original crop while the panels are centered. The extra scale covers the moving edges.
+  const scale = useTransform(scrollYProgress, [0, 0.42, 0.58, 1], [1.08, 1, 1, 1.08]);
+  const y = useTransform(scrollYProgress, [0, 0.42, 0.58, 1], ["-3.5%", "0%", "0%", "3.5%"]);
+  const photoStyle = reduce ? { scale: 1, y: 0 } : { scale, y };
   const panels = [
     { icon: Target, title: "What Drives Us", text: "Delivering dependable adhesive solutions through quality, innovation and consistent performance." },
     { icon: Eye, title: "Our Commitment Ahead", text: "Building lasting partnerships and setting higher standards in the adhesive industry." },
   ];
 
   return (
-    <section id="mission" className="relative overflow-hidden">
-      <Image src={siteAssets.mission} alt="Kansuee manufacturing equipment" width={1718} height={532} sizes="100vw" className="hidden h-auto w-full xl:block" />
-      <Image src={siteAssets.mission} alt="" fill sizes="100vw" className="object-cover object-center xl:hidden" />
+    <section ref={ref} id="mission" className="relative overflow-hidden">
+      <MotionImage style={photoStyle} src={siteAssets.mission} alt="Kansuee manufacturing equipment" width={1718} height={532} sizes="100vw" className="hidden h-auto w-full xl:block" />
+      <MotionImage style={photoStyle} src={siteAssets.mission} alt="" fill sizes="100vw" className="object-cover object-center xl:hidden" />
 
       <div className="absolute inset-0 z-10 hidden xl:block">
         {panels.map(({ icon: Icon, title, text }, i) => (
           <motion.div
             key={title}
-            initial={{ opacity: 0, x: i === 0 ? -70 : 70 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.85, delay: i * 0.15, ease: [0.22, 1, 0.36, 1] }}
+            {...revealProps(reduce, i === 0 ? "left" : "right", i * 0.08)}
             style={{ top: "26.1%", height: "47.7%", width: "27.25%" }}
             className={`absolute bg-[rgba(0,74,49,.88)] text-white ${
               i === 0
@@ -494,7 +534,7 @@ function MissionVision() {
 
       <div className="relative z-10 flex flex-col justify-center gap-4 px-4 py-8 sm:flex-row sm:items-center sm:gap-5 sm:px-6 sm:py-12 xl:hidden">
         {panels.map(({ icon: Icon, title, text }, i) => (
-          <Reveal key={title} delay={i * 0.12} className="w-full sm:w-1/2">
+          <Reveal key={title} delay={i * 0.07} className="w-full sm:w-1/2">
             <div className={`min-h-[165px] bg-[rgba(0,74,49,.9)] px-6 py-4 text-white shadow-[0_18px_45px_rgba(0,35,25,.18)] ${i === 0 ? "[clip-path:polygon(0_0,100%_0,94%_100%,0_100%)]" : "pl-10 [clip-path:polygon(6%_0,100%_0,100%_100%,0_100%)]"}`}>
               <Icon size={28} strokeWidth={1.7} />
               <h3 style={{ fontFamily: "var(--font-manrope), sans-serif" }} className="mt-4 text-[22px] font-bold leading-tight">{title}</h3>
@@ -509,29 +549,30 @@ function MissionVision() {
 }
 
 function Reach() {
+  const reduce = useReducedMotion();
   return (
-    <section id="reach" className="overflow-hidden bg-white py-10 lg:h-[clamp(340px,34vw,500px)] lg:py-0">
+    <section id="reach" className="relative overflow-hidden bg-white py-10 lg:h-[clamp(340px,34vw,500px)] lg:py-0">
       <div className="mx-auto grid h-full w-[min(calc(100%-3rem),1520px)] items-center gap-6 lg:w-[min(calc(100%-6rem),1520px)] lg:grid-cols-[minmax(0,0.32fr)_minmax(0,1fr)] lg:gap-4">
-        <Reveal direction="left" className="min-w-0">
+        <div className="min-w-0">
           <div className="mb-6 flex items-center gap-4">
             <span className="text-[10px] font-black uppercase tracking-[0.16em] text-[var(--forest)]">Our Reach</span>
             <span className="h-px w-12 bg-[var(--gold)]" />
           </div>
-          <h2 className="display-font max-w-[390px] text-[clamp(30px,8vw,42px)] leading-[1.02] text-[var(--forest-dark)] sm:text-[46px] lg:text-[48px]">
-            <span className="block">Connecting</span>
-            <span className="block">businesses across</span>
-            <span className="block">the world.</span>
+          <h2 className="display-font max-w-[390px] overflow-clip [overflow-clip-margin:0.2em] text-[clamp(30px,8vw,42px)] leading-[1.02] text-[var(--forest-dark)] sm:text-[46px] lg:text-[48px]">
+            <motion.span className="block" {...revealProps(reduce, "heading")}>Connecting</motion.span>
+            <motion.span className="block" {...revealProps(reduce, "heading", 0.06)}>businesses across</motion.span>
+            <motion.span className="block" {...revealProps(reduce, "heading", 0.12)}>the world.</motion.span>
           </h2>
           <p className="mt-5 max-w-[390px] break-words text-[13px] leading-[1.55] text-[#6e7772] lg:text-[14px]">
             Explore our global supply and distribution network.
           </p>
-          <a href="#contact" className="mt-7 inline-flex h-[48px] items-center justify-center rounded-[5px] border border-[var(--forest)] px-7 text-[12px] font-bold text-[var(--forest)] transition duration-300 hover:-translate-y-0.5 hover:bg-[var(--forest)] hover:text-white hover:shadow-lg">
+          <a href="#contact" className="mt-7 inline-flex h-[48px] items-center justify-center rounded-[5px] border border-[var(--forest)] px-7 text-[12px] font-bold text-[var(--forest)] transition duration-300 motion-safe:hover:-translate-y-0.5 hover:bg-[var(--forest)] hover:text-white hover:shadow-lg">
             View Locations
           </a>
-        </Reveal>
+        </div>
 
-        <Reveal direction="right" delay={0.12} className="relative h-[260px] sm:h-[360px] lg:h-full">
-          <div className="relative h-full w-full overflow-hidden">
+        <div className="relative h-[260px] sm:h-[360px] lg:h-full">
+          <Reveal effect="map" className="relative h-full w-full overflow-hidden">
             <Image
               src={siteAssets.map}
               alt="Global manufacturing and supply location map"
@@ -539,9 +580,8 @@ function Reach() {
               sizes="(max-width:1024px) 100vw, 72vw"
               className="object-contain object-center"
             />
-            <motion.div aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-12 bg-gradient-to-r from-transparent via-[#bad600]/20 to-transparent" initial={{ left: "-8%", opacity: 0 }} whileInView={{ left: "108%", opacity: [0, 1, 0] }} viewport={{ once: true }} transition={{ duration: 1.8, delay: 0.3 }} />
-          </div>
-          <div className="absolute bottom-1 left-0 w-[180px] rounded-[8px] border border-[#dfe8e3] bg-white px-3 py-2.5 shadow-[0_6px_14px_rgba(0,60,40,.05)] sm:bottom-5 lg:bottom-[54px] lg:w-[180px]">
+          </Reveal>
+          <Reveal delay={0.1} className="absolute bottom-1 left-0 w-[180px] rounded-[8px] border border-[#dfe8e3] bg-white px-3 py-2.5 shadow-[0_6px_14px_rgba(0,60,40,.05)] sm:bottom-5 lg:bottom-[54px] lg:w-[180px]">
             <div className="flex items-center gap-2.5">
               <span className="grid size-[29px] shrink-0 place-items-center rounded-full bg-[rgba(0,107,63,1)]">
                 <Image src={siteAssets.reachIcons.supply} alt="" width={8} height={10} className="h-[12px] w-[9px] object-contain" />
@@ -554,9 +594,9 @@ function Reach() {
               </span>
               <span className="whitespace-nowrap text-[10px] font-medium text-[#1e2722]">Supply Locations</span>
             </div>
-          </div>
+          </Reveal>
           <p className="absolute bottom-5 right-0 hidden text-[9px] text-[#7c8580] lg:block">Illustrative network pins – locations to be confirmed.</p>
-        </Reveal>
+        </div>
       </div>
     </section>
   );
@@ -612,7 +652,7 @@ function Testimonials() {
   return (
     <section id="testimonials" className="bg-[#fafafa] py-10 lg:py-12">
       <div className="mx-auto w-[min(calc(100%-3rem),1040px)]">
-        <Reveal direction="top" className="text-center">
+        <Reveal effect="heading" className="text-center">
           <p className="mx-auto w-fit rounded-full border border-[#dce7df] bg-[#f2f7f3] px-4 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--forest)]">● Testimonial</p>
           <h2 className="display-font mt-4 text-balance text-[30px] leading-tight text-[var(--forest-dark)] sm:text-[38px]">Our Happy <span className="text-[var(--forest)]">Clients Say</span></h2>
         </Reveal>
@@ -621,10 +661,10 @@ function Testimonials() {
             const person = testimonials[index];
             const selected = active === index;
             return (
-              <article key={index} className="group min-w-0 shrink-0 snap-start basis-full sm:basis-[calc((100%-1.25rem)/2)] lg:basis-[calc((100%-3.75rem)/4)]" onMouseEnter={() => setActive(index)} onMouseLeave={() => setActive(current => current === index ? null : current)}>
+              <motion.article key={index} {...revealProps(reduce, "rise", (index % visibleCount) * 0.065)} className="group min-w-0 shrink-0 snap-start basis-full sm:basis-[calc((100%-1.25rem)/2)] lg:basis-[calc((100%-3.75rem)/4)]" onMouseEnter={() => setActive(index)} onMouseLeave={() => setActive(current => current === index ? null : current)}>
                 <button type="button" aria-label={`Read review by ${person.name}`} aria-expanded={selected} onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setActive(index); }} onBlur={() => setActive(current => current === index ? null : current)} onClick={() => setActive(index)} className="relative block aspect-[0.95/1] w-full overflow-hidden rounded-xl text-left focus-visible:outline-offset-4">
                   <motion.div initial={false} animate={{ opacity: selected ? 0 : 1 }} transition={{ duration: reduce ? 0 : 0.25 }} className="absolute inset-0">
-                    <Image src={portraitImages[index]} alt="" fill sizes="(max-width:640px) 90vw, (max-width:1024px) 45vw, 25vw" className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]" />
+                    <Image src={portraitImages[index]} alt="" fill sizes="(max-width:640px) 90vw, (max-width:1024px) 45vw, 25vw" className="object-cover transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.04]" />
                   </motion.div>
                   <motion.div initial={false} animate={{ opacity: selected ? 1 : 0, y: selected || reduce ? 0 : 12 }} transition={{ duration: reduce ? 0 : 0.3 }} className="absolute inset-0 flex flex-col bg-[linear-gradient(145deg,#006c43,#00482e)] p-5 text-white">
                     <div className="flex items-center gap-2"><span className="text-[14px] text-[#ffd000]">★★★★★</span><span className="text-[10px]">5.0 Rating</span><Image src="/images/client-quote.png" alt="" width={24} height={24} className="ml-auto size-6 object-contain opacity-30" /></div>
@@ -635,9 +675,9 @@ function Testimonials() {
                     </div>
                   </motion.div>
                 </button>
-                {!selected && <><h3 className="mt-2 text-[14px] font-bold text-[var(--forest)]" style={{ fontFamily: "var(--font-manrope), sans-serif" }}>{person.name}</h3>
-                <p className="mt-1 text-[11px] text-[#59615c]">{person.role}</p></>}
-              </article>
+                <h3 className={`mt-2 text-[14px] font-bold text-[var(--forest)] ${selected ? "invisible" : ""}`} style={{ fontFamily: "var(--font-manrope), sans-serif" }}>{person.name}</h3>
+                <p className={`mt-1 text-[11px] text-[#59615c] ${selected ? "invisible" : ""}`}>{person.role}</p>
+              </motion.article>
             );
           })}
         </div>
@@ -669,7 +709,7 @@ function FAQ() {
       <Image src="/images/faq-curve-right.png" alt="" aria-hidden="true" width={394} height={186} className="pointer-events-none absolute right-0 top-0 h-auto w-[24%] max-w-[394px]" />
 
       <div className="relative z-10 mx-auto w-[min(calc(100%-3rem),1276px)]">
-        <Reveal className="text-center">
+        <Reveal effect="heading" className="text-center">
           <p className="mb-2 text-[10px] font-black uppercase tracking-[0.32em] text-[var(--forest)] sm:text-[11px]">FAQs</p>
           <h2 className="display-font text-[34px] leading-[1.05] text-[var(--forest)] sm:text-[48px] lg:text-[54px]">Got Questions? We Have Answers.</h2>
           <p className="mx-auto mt-3 max-w-[760px] text-[12px] leading-5 text-[#5f6963] sm:text-[13px]">Quick answers to common queries about our products, manufacturing, distribution<br className="hidden sm:block" /> and OEM services.</p>
@@ -677,7 +717,7 @@ function FAQ() {
 
         <div className="mt-14 grid gap-5 sm:grid-cols-2">
           {faqItems.map(([question, answer], i) => (
-            <Reveal key={question} delay={i * 0.04}>
+            <Reveal key={question} delay={(i % 2) * 0.07}>
               <div className="relative flex min-h-[100px] items-center justify-between gap-5 overflow-hidden rounded-[15px] border border-[#d6dfd9] bg-white px-6 py-5 shadow-[0_3px_10px_rgba(0,60,40,.045)] transition-[box-shadow,border-color] duration-300 hover:border-[#89a99a] hover:shadow-[0_8px_22px_rgba(0,60,40,.10)]">
                 <div className="relative z-10 flex-1 pr-2">
                   <h3 style={{ fontFamily: "var(--font-manrope), sans-serif" }} className="text-[13px] font-bold leading-[1.4] text-[var(--forest)] sm:text-[14px]">
@@ -697,13 +737,13 @@ function FAQ() {
           ))}
         </div>
 
-        <Reveal delay={0.18}>
+        <Reveal delay={0.08}>
           <div className="mt-8 flex min-h-[88px] flex-col items-start justify-center gap-4 rounded-[12px] bg-[var(--forest)] px-7 py-5 text-white sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:py-0">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-7">
               <span className="text-[16px] font-bold sm:text-[18px]">Still have a <strong className="text-[#f7c400]">question?</strong></span>
               <span className="border-white/20 text-[11px] leading-5 text-white/75 sm:border-l sm:pl-7 sm:text-[12px]">Our team is here to help you with product, partnership, or OEM enquiries.</span>
             </div>
-            <a href="#contact" className="inline-flex h-11 min-w-[150px] shrink-0 items-center justify-center gap-3 rounded-full bg-[#f7c400] px-6 text-[12px] font-black text-[#1c241f] transition hover:-translate-y-0.5 hover:bg-[var(--lime)]">Contact Us <ArrowRight size={15} /></a>
+            <a href="#contact" className="inline-flex h-11 min-w-[150px] shrink-0 items-center justify-center gap-3 rounded-full bg-[#f7c400] px-6 text-[12px] font-black text-[#1c241f] transition motion-safe:hover:-translate-y-0.5 hover:bg-[var(--lime)]">Contact Us <ArrowRight size={15} /></a>
           </div>
         </Reveal>
       </div>
@@ -716,8 +756,8 @@ function Footer() {
   return (
     <footer id="contact" className="bg-[#1c1d19] text-white">
       <div className="h-1 bg-[#c6e000]" />
-      <Reveal direction="bottom" className="mx-auto grid w-full max-w-[1180px] gap-12 px-6 py-12 sm:px-10 lg:grid-cols-[300px_400px_280px] lg:items-start lg:justify-between lg:gap-6 lg:px-8 lg:py-[52px]">
-        <div>
+      <div className="mx-auto grid w-full max-w-[1180px] gap-12 px-6 py-12 sm:px-10 lg:grid-cols-[300px_400px_280px] lg:items-start lg:justify-between lg:gap-6 lg:px-8 lg:py-[52px]">
+        <Reveal>
           <div className="inline-flex bg-white p-1">
             <a href="#home" aria-label="Kansuee home" className="relative block h-[58px] w-[86px]">
               <Image src={siteAssets.logo} alt="Kansuee" fill sizes="86px" className="object-contain" />
@@ -731,24 +771,24 @@ function Footer() {
               </a>
             ))}
           </div>
-        </div>
-        <div>
+        </Reveal>
+        <Reveal delay={0.065}>
           <h3 className="font-[family-name:var(--font-manrope),sans-serif] text-[18px] font-bold leading-none tracking-normal text-white">Quick Links</h3>
           <div className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4 text-[13.5px] leading-5 text-white/70">
             {footerQuickLinks.map(([label, href]) => (
-              <a key={label} href={href} className="w-fit transition-[color,transform] duration-300 hover:translate-x-1 hover:text-[#c6e000]">{label}</a>
+              <a key={label} href={href} className="w-fit transition-[color,translate] duration-300 motion-safe:hover:translate-x-1 hover:text-[#c6e000]">{label}</a>
             ))}
           </div>
-        </div>
-        <div>
+        </Reveal>
+        <Reveal delay={0.13}>
           <h3 className="font-[family-name:var(--font-manrope),sans-serif] text-[18px] font-bold leading-none tracking-normal text-white">Get in Touch</h3>
           <div className="mt-6 space-y-3.5 text-[13.5px] leading-5 text-white/70">
             <a href="tel:+917940000000" className="flex items-center gap-3 transition hover:text-[#c6e000]"><Phone size={15} strokeWidth={2} className="shrink-0 text-[var(--gold)]" />+91 79 4000 0000</a>
             <a href="mailto:info@kansuee.co.in" className="flex items-center gap-3 transition hover:text-[#c6e000]"><Mail size={15} strokeWidth={2} className="shrink-0 text-[var(--gold)]" />info@kansuee.co.in</a>
             <p className="flex max-w-[250px] items-start gap-3"><MapPin size={15} strokeWidth={2} className="mt-0.5 shrink-0 text-[var(--gold)]" /><span>Plot 42, GIDC Industrial Estate, Ahmedabad, Gujarat, India</span></p>
           </div>
-        </div>
-      </Reveal>
+        </Reveal>
+      </div>
       <div className="bg-[#0e3d2a]">
         <div className="mx-auto flex w-full max-w-[1180px] flex-col justify-between gap-1.5 px-6 py-3.5 text-[12.5px] font-medium text-white/85 sm:flex-row sm:items-center sm:px-10 lg:px-8">
           <p>© 2026 Kansuee Industries Pvt. Ltd. All rights reserved.</p>
@@ -770,12 +810,12 @@ function Loader({ onComplete }: { onComplete: () => void }) {
           <div className="text-center">
             <div className="relative mx-auto w-fit p-2">
             <motion.div aria-hidden="true" className="absolute inset-0 rounded-[24px] border border-white/15" />
-            <motion.div aria-hidden="true" className="absolute inset-0 rounded-[24px] border-2 border-transparent border-t-[var(--lime)] border-r-[var(--lime)]" initial={{ rotate: -30, opacity: 0 }} animate={{ rotate: reduce ? 0 : 0, opacity: 1 }} transition={{ duration: 0.8 }} />
-            <motion.div initial={reduce ? false : { scale: 0.85, opacity: 0, y: 12 }} animate={{ scale: 1, opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="mx-auto flex h-28 w-40 items-center justify-center rounded-2xl bg-white p-3">
-              <Image src={siteAssets.logo} alt="Kansuee" width={140} height={96} priority className="h-full w-full object-contain" />
+            <motion.div aria-hidden="true" className="absolute inset-0 rounded-[24px] border-2 border-transparent border-t-[var(--lime)] border-r-[var(--lime)]" initial={{ rotate: -30, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} transition={{ duration: reduce ? 0 : 0.8 }} />
+            <motion.div initial={{ scale: 0.92, opacity: 0, y: 10 }} animate={{ scale: 1, opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : 0.6, ease: easeOut }} className="mx-auto flex h-28 w-40 items-center justify-center rounded-2xl bg-white p-3">
+              <Image src={siteAssets.logo} alt="Kansuee" width={140} height={96} preload className="h-full w-full object-contain" />
             </motion.div>
             </div>
-            <div className="mt-7 h-1 w-52 overflow-hidden rounded-full bg-white/15"><motion.div className="h-full bg-[var(--lime)]" initial={{ width: 0 }} animate={{ width: "100%" }} transition={{ duration: reduce ? 0 : 1, ease: "easeInOut" }} /></div>
+            <div className="mt-7 h-1 w-52 overflow-hidden rounded-full bg-white/15"><motion.div className="h-full origin-left bg-[var(--lime)]" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: reduce ? 0 : 1, ease: "easeInOut" }} /></div>
             <p className="mt-4 text-xs font-bold uppercase tracking-[0.35em] text-white/65">Built on Trust</p>
           </div>
         </motion.div>
@@ -786,21 +826,28 @@ function Loader({ onComplete }: { onComplete: () => void }) {
 
 export function HomePage() {
   const [ready, setReady] = useState(false);
+  const { scrollYProgress } = useScroll();
+  const scrollProgress = useSpring(scrollYProgress, { stiffness: 120, damping: 30, restDelta: 0.001 });
+  // A single subscription keeps the initial HTML and first client render identical.
+  const reduceMotion = useSyncExternalStore(subscribeToMotionPreference, prefersReducedMotion, serverMotionPreference);
   return (
-    <MotionConfig reducedMotion="user">
-    <main>
-      <Loader onComplete={() => setReady(true)} />
-      <Navbar ready={ready} />
-      <Hero ready={ready} />
-      <About />
-      <Stats />
-      <Products />
-      <MissionVision />
-      <Reach />
-      <Testimonials />
-      <FAQ />
-      <Footer />
-    </main>
-    </MotionConfig>
+    <ReducedMotion.Provider value={reduceMotion}>
+      <MotionConfig reducedMotion="user" skipAnimations={reduceMotion}>
+        <main>
+          <motion.div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px] origin-left bg-[rgba(187,215,1,1)]" style={{ scaleX: reduceMotion ? scrollYProgress : scrollProgress }} />
+          <Loader onComplete={() => setReady(true)} />
+          <Navbar ready={ready} />
+          <Hero ready={ready} />
+          <div><About /></div>
+          <div><Stats /></div>
+          <div><Products /></div>
+          <div><MissionVision /></div>
+          <div><Reach /></div>
+          <div><Testimonials /></div>
+          <div><FAQ /></div>
+          <div><Footer /></div>
+        </main>
+      </MotionConfig>
+    </ReducedMotion.Provider>
   );
 }
