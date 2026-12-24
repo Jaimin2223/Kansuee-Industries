@@ -11,11 +11,8 @@ import {
   MapPin,
   Menu,
   Phone,
-  Quote,
   Search,
   Target,
-  Truck,
-  Users,
   X,
 } from "lucide-react";
 import { PointerEvent, ReactNode, useEffect, useRef, useState } from "react";
@@ -284,6 +281,31 @@ function Hero({ ready }: { ready: boolean }) {
 }
 
 function About() {
+  const images = [
+    { src: siteAssets.about.tapes, alt: "Collection of adhesive tapes" },
+    { src: siteAssets.about.factory, alt: "Adhesive tape manufacturing line" },
+    { src: siteAssets.about.stationery, alt: "Stationery products on a desk" },
+  ];
+  const [positions, setPositions] = useState([0, 1, 2]);
+  const reduceMotion = useReducedMotion();
+  function swapWithCenter(slot: number) {
+    if (slot === 1) return;
+    setPositions(current => {
+      const next = [...current];
+      [next[slot], next[1]] = [next[1], next[slot]];
+      return next;
+    });
+  }
+  function galleryImage(slot: number, sizes: string) {
+    const image = images[positions[slot]];
+    return (
+      <button type="button" onClick={() => swapWithCenter(slot)} disabled={slot === 1} aria-label={slot === 1 ? image.alt : `Move ${image.alt} to center`} className="relative block h-full w-full overflow-hidden rounded-lg disabled:cursor-default">
+        <motion.div key={image.src} initial={reduceMotion ? false : { opacity: 0.5, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: reduceMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }} className="absolute inset-0">
+          <Image src={image.src} alt={image.alt} fill sizes={sizes} className="object-cover transition-transform duration-700 motion-safe:group-hover:scale-[1.03]" />
+        </motion.div>
+      </button>
+    );
+  }
   return (
     <section id="about" className="overflow-hidden py-10 lg:pb-5 lg:pt-16">
       <div className="mx-auto w-[min(calc(100%-3rem),1520px)] lg:w-[min(calc(100%-6rem),1520px)]">
@@ -293,12 +315,12 @@ function About() {
         </div>
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-[0.72fr_1.45fr_0.72fr] lg:items-start lg:gap-6">
           <Reveal className="sm:col-span-1" direction="left" y={60}>
-            <div className="relative aspect-[3/4] overflow-hidden rounded-lg about-card-shadow lg:h-[clamp(260px,28vw,410px)] lg:aspect-auto"><Image src={siteAssets.about.tapes} alt="Collection of adhesive tapes" fill sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 25vw" className="object-cover transition duration-700 hover:scale-105" /></div>
+            <div className="group relative aspect-[3/4] overflow-hidden rounded-lg about-card-shadow lg:h-[clamp(260px,28vw,410px)] lg:aspect-auto">{galleryImage(0, "(max-width:640px) 100vw, 25vw")}</div>
             <a href="#products" className="mt-7 inline-flex h-[54px] w-full items-center justify-center gap-5 rounded-md bg-[var(--forest)] px-7 text-sm font-bold text-white shadow-md transition hover:-translate-y-1 hover:bg-[var(--forest-dark)] sm:w-auto sm:min-w-[260px]">Know More About Us <ArrowRight size={17} /></a>
           </Reveal>
-          <motion.div className="sm:col-span-1" initial={false} whileInView={{ y: [8, 0] }} viewport={{ once: true }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}><div className="relative aspect-[1.25/1] overflow-hidden rounded-lg about-card-shadow lg:h-[clamp(320px,33vw,480px)] lg:aspect-auto"><Image src={siteAssets.about.factory} alt="Adhesive tape manufacturing line" fill sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 48vw" className="object-cover transition duration-700 hover:scale-[1.04]" /></div></motion.div>
+          <motion.div className="sm:col-span-1" initial={false} whileInView={{ y: [8, 0] }} viewport={{ once: true }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}><div className="relative aspect-[1.25/1] overflow-hidden rounded-lg about-card-shadow lg:h-[clamp(320px,33vw,480px)] lg:aspect-auto">{galleryImage(1, "(max-width:640px) 100vw, 48vw")}</div></motion.div>
           <Reveal direction="right" delay={0.2} className="sm:col-span-2 lg:col-span-1">
-            <div className="relative aspect-[4/3] overflow-hidden rounded-lg about-card-shadow lg:h-[clamp(150px,16vw,230px)] lg:aspect-auto"><Image src={siteAssets.about.stationery} alt="Stationery products on a desk" fill sizes="(max-width:640px) 100vw, (max-width:1024px) 100vw, 25vw" className="object-cover transition duration-700 hover:scale-105" /></div>
+            <div className="group relative aspect-[4/3] overflow-hidden rounded-lg about-card-shadow lg:h-[clamp(150px,16vw,230px)] lg:aspect-auto">{galleryImage(2, "(max-width:1024px) 100vw, 25vw")}</div>
             <div className="mt-7"><span className="mb-5 block h-[3px] w-12 bg-[var(--gold)]" /><p className="text-[13px] leading-[1.65] text-[#425149] lg:text-[15px]">Our advanced manufacturing capabilities, quality processes and focus on innovation ensure reliable, high-performance products for diverse applications.</p></div>
           </Reveal>
         </div>
@@ -308,14 +330,37 @@ function About() {
 }
 
 function Stats() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const inView = useInView(sectionRef, { once: true, amount: 0.25 });
+  const reduceMotion = useReducedMotion();
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    if (!inView) return;
+    const controls = animate(0, 1, {
+      duration: reduceMotion ? 0 : 2,
+      ease: "linear",
+      onUpdate: setProgress,
+    });
+    return () => controls.stop();
+  }, [inView, reduceMotion]);
+
   return (
-    <section className="bg-white py-10 lg:h-[176px] lg:py-[42px]">
-      <div className="section-shell grid grid-cols-2 gap-x-3 gap-y-7 md:grid-cols-3 lg:h-full lg:grid-cols-6 lg:items-center lg:gap-x-2">
+    <section ref={sectionRef} aria-label="Kansuee at a glance" className="relative isolate overflow-hidden bg-[#00462d] py-10 sm:py-14 lg:py-[70px]">
+      <Image src="/images/stats-factory.png" alt="" fill sizes="100vw" className="-z-30 object-cover object-center" />
+      <div aria-hidden="true" className="absolute inset-0 -z-20 bg-[#00482d]/55" />
+      <Image src="/images/stats-overlay.png" alt="" fill sizes="100vw" className="-z-10 object-fill opacity-55" />
+      <Image src="/images/stats-vignette.png" alt="" fill sizes="100vw" className="-z-10 object-fill" />
+      <div className="mx-auto grid w-[min(calc(100%-2rem),1400px)] grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-6 lg:gap-x-0 lg:gap-y-0">
         {stats.map(([value, label], i) => (
-          <Reveal key={label} delay={i * 0.06} className="min-w-0 text-center">
-            <div className="whitespace-nowrap text-[clamp(20px,6.3vw,25px)] font-semibold leading-tight tracking-tight text-[#111b28] tabular-nums sm:text-[25px]"><AnimatedCounter value={value} /></div>
-            <div className="mx-auto mt-3 min-h-8 max-w-[190px] text-[10px] font-medium uppercase leading-4 text-[#737b80]">{label}</div>
-          </Reveal>
+          <div key={label} className="relative min-w-0 px-2 text-center lg:px-4 xl:px-6 lg:after:absolute lg:after:right-0 lg:after:top-5 lg:after:h-[76%] lg:after:w-px lg:after:bg-white/20 lg:last:after:hidden">
+            <motion.div initial={false} animate={inView ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 12, scale: 0.85 }} transition={{ duration: reduceMotion ? 0 : 0.45 }}>
+              <Image src={`/images/stats-icon-${i + 3}.png`} alt="" width={30} height={30} className="mx-auto mb-3 size-[30px] object-contain" />
+            </motion.div>
+            <div className="whitespace-nowrap text-[clamp(22px,5.8vw,32px)] font-extrabold leading-tight tracking-tight text-white tabular-nums lg:text-[clamp(22px,2.4vw,34px)]"><span aria-label={value}>{formatCounterValue(value, Number(value.replace(/\D/g, "")) * progress)}</span></div>
+            <span aria-hidden="true" className="mx-auto mt-3 block h-[3px] w-7 rounded-full bg-[var(--gold)]" />
+            <div className="mx-auto mt-3 max-w-[116px] text-[10px] font-bold uppercase leading-[1.4] tracking-[0.08em] text-white">{label}</div>
+          </div>
         ))}
       </div>
     </section>
@@ -413,8 +458,8 @@ function Products() {
 
 function MissionVision() {
   const panels = [
-    { icon: Target, title: "Our Mission", text: "Deliver high-value products and dependable service." },
-    { icon: Eye, title: "Our Vision", text: "Become a respected brand in the global tape industry." },
+    { icon: Target, title: "What Drives Us", text: "Delivering dependable adhesive solutions through quality, innovation and consistent performance." },
+    { icon: Eye, title: "Our Commitment Ahead", text: "Building lasting partnerships and setting higher standards in the adhesive industry." },
   ];
 
   return (
@@ -437,11 +482,11 @@ function MissionVision() {
                 : "right-0 [clip-path:polygon(17%_0,100%_0,100%_100%,0_100%)]"
             }`}
           >
-            <div className={`absolute top-8 w-[230px] 2xl:top-12 ${i === 0 ? "left-[9.6%]" : "left-[21%]"}`}>
-              <Icon size={30} strokeWidth={1.7} />
-              <h3 style={{ fontFamily: "var(--font-manrope), sans-serif" }} className="mt-4 whitespace-nowrap text-[24px] font-bold leading-tight">{title}</h3>
-              <span className="mt-3 block h-[3px] w-12 rounded-full bg-[var(--lime)]" />
-              <p className="mt-6 text-[13px] leading-5 text-white/90">{text}</p>
+            <div className={`absolute top-0 flex h-full flex-col justify-center py-2 ${i === 0 ? "left-[9.6%] w-[66%]" : "left-[21%] w-[74%]"}`}>
+              <Icon size={26} strokeWidth={1.7} className="shrink-0" />
+              <h3 style={{ fontFamily: "var(--font-manrope), sans-serif" }} className="mt-2 whitespace-nowrap text-[clamp(16px,1.65vw,26px)] font-bold leading-tight">{title}</h3>
+              <span className="mt-2 block h-[3px] w-12 shrink-0 rounded-full bg-[var(--lime)]" />
+              <p className="mt-3 text-[clamp(11px,0.95vw,15px)] leading-[1.45] text-white/90">{text}</p>
             </div>
           </motion.div>
         ))}
@@ -518,6 +563,7 @@ function Reach() {
 }
 
 function Testimonials() {
+  const portraitImages = ["/images/client-portrait-1.png", "/images/client-portrait-2.png", "/images/sanjay-studio.png", "/images/client-portrait-3.png", "/images/testimonial-5.png"];
   const testimonials = [
     { name: "Rajesh Kulkarni", role: "Managing Partner, Western Pack Distributors", review: "Consistent adhesive strength and reliable dispatch schedules have made Kansuee our primary BOPP packaging tape supplier across western India." },
     { name: "Anita Mehta", role: "Procurement Head, Apex Office Supplies", review: "Kansuee consistently delivers dependable quality across masking and stationery products. Their responsive team makes repeat ordering simple and reliable." },
@@ -525,80 +571,52 @@ function Testimonials() {
     { name: "Nisha Shah", role: "Director, Metro Trade Corporation", review: "From product guidance to after-sales support, Kansuee has been a dependable partner. Their team understands our specifications and responds quickly." },
     { name: "Vikram Desai", role: "Founder, National Packaging Network", review: "Reliable supply, strong adhesive performance and transparent communication have made Kansuee an important long-term partner for our distribution network." },
   ];
-  const [activeTestimonial, setActiveTestimonial] = useState(0);
-  const currentTestimonial = testimonials[activeTestimonial];
+  const [page, setPage] = useState(0);
+  const [active, setActive] = useState<number | null>(null);
+  const reduce = useReducedMotion();
+  const visible = Array.from({ length: 4 }, (_, i) => (page + i) % testimonials.length);
+
+  function changePage(direction: number) {
+    setPage(current => (current + direction + testimonials.length) % testimonials.length);
+    setActive(null);
+  }
 
   return (
-    <section id="testimonials" className="bg-white py-10 lg:py-14">
-      <div className="mx-auto w-[min(calc(100%-3rem),1496px)]">
-        <Reveal className="text-center">
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--forest)] sm:text-[11px]">Client Testimonials</p>
-          <h2 className="display-font mt-4 text-balance text-[30px] leading-[1.06] text-[var(--forest-dark)] sm:text-[38px] lg:text-[42px]">Trusted by Clients , Proven by Results</h2>
-          <p className="mx-auto mt-5 max-w-[760px] text-[13px] leading-5 text-[#536058] sm:text-[16px] sm:leading-6">Hear from our valued customers who rely on Kansuee for quality, consistency<br className="hidden sm:block" /> and service.</p>
+    <section id="testimonials" className="bg-[#fafafa] py-10 lg:py-12">
+      <div className="mx-auto w-[min(calc(100%-3rem),1040px)]">
+        <Reveal direction="top" className="text-center">
+          <p className="mx-auto w-fit rounded-full border border-[#dce7df] bg-[#f2f7f3] px-4 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--forest)]">● Testimonial</p>
+          <h2 className="display-font mt-4 text-balance text-[30px] leading-tight text-[var(--forest-dark)] sm:text-[38px]">Our Happy <span className="text-[var(--forest)]">Clients Say</span></h2>
         </Reveal>
-
-        <div className="mt-8 grid gap-4 md:grid-cols-2 xl:h-[360px] xl:grid-cols-[80px_1.32fr_1.26fr_1fr]">
-          <Reveal direction="left" className="hide-scrollbar flex min-h-[86px] items-center justify-start gap-2 overflow-x-auto rounded-[15px] bg-[var(--forest)] px-3 py-2 sm:justify-around sm:gap-0 md:col-span-2 xl:col-span-1 xl:min-h-0 xl:flex-col xl:overflow-visible xl:px-2 xl:py-3">
-            {testimonials.map((person, i) => (
-              <motion.button
-                whileHover={{ scale: 1.08 }}
-                whileTap={{ scale: 0.96 }}
-                key={person.name}
-                onClick={() => setActiveTestimonial(i)}
-                aria-label={`View testimonial ${i + 1}`}
-                aria-pressed={activeTestimonial === i}
-                className={`relative size-16 shrink-0 overflow-hidden rounded-full border-[3px] bg-[#dce8e1] shadow-sm transition-colors ${activeTestimonial === i ? "border-[#f7c400]" : "border-transparent"}`}
-              >
-                <Image
-                  src={`/images/testimonial-${i + 1}.png`}
-                  alt=""
-                  width={160}
-                  height={160}
-                  className="h-full w-full rounded-full object-cover"
-                />
-              </motion.button>
-            ))}
-          </Reveal>
-
-          <Reveal delay={0.08} className="relative flex min-h-[300px] flex-col rounded-[15px] border border-[#d9e1dc] bg-white px-5 py-5 shadow-[0_5px_18px_rgba(0,60,40,.045)] xl:min-h-0">
-            <div className="text-[18px] tracking-[8px] text-[#f3b800]">★★★★★</div>
-            <motion.div key={`review-${activeTestimonial}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}>
-              <Quote className="mt-6 text-[var(--forest)]/15" size={28} />
-              <p className="mt-4 max-w-[410px] text-[14px] leading-6 text-[var(--forest)] sm:text-[16px] sm:leading-7">{currentTestimonial.review}</p>
-            </motion.div>
-            <div className="mt-auto border-t border-[#dfe6e2] pt-4 [margin-top:1.5rem] xl:mt-auto">
-              <motion.div key={`author-${activeTestimonial}`} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.35 }} className="border-l-[3px] border-[#f7c400] pl-5">
-                <strong className="block text-[14px] font-bold text-[var(--forest)] sm:text-[16px]">{currentTestimonial.name}</strong>
-                <p className="mt-1 text-[10px] text-[#69716c] sm:text-[11px]">{currentTestimonial.role}</p>
-              </motion.div>
-            </div>
-          </Reveal>
-
-          <div className="grid gap-4 xl:grid-rows-[1.4fr_1fr]">
-            <Reveal delay={0.12} className="relative min-h-[250px] overflow-hidden rounded-[15px] xl:min-h-0">
-              <Image src={siteAssets.testimonial} alt="Kansuee BOPP, masking, aluminium foil and electrical tapes" fill sizes="(max-width:1024px) 100vw, 31vw" className="object-cover transition duration-700 hover:scale-105" />
-            </Reveal>
-            <Reveal delay={0.16} className="grid min-h-[176px] grid-cols-2 divide-x divide-[#dfe6e2] rounded-[15px] border border-[#dfe6e2] bg-[#f3f7f4] text-center xl:min-h-0">
-              <div className="flex flex-col items-center justify-center">
-                <Truck className="text-[var(--forest)]" size={26} />
-                <strong className="mt-3 text-[30px] leading-none text-[var(--forest)]"><AnimatedCounter value="98%" /></strong>
-                <span className="mt-2 text-[11px] leading-[1.35] text-[#69716c]">On-Time<br />Delivery Rate</span>
-              </div>
-              <div className="flex flex-col items-center justify-center">
-                <Users className="text-[var(--forest)]" size={26} />
-                <strong className="mt-3 text-[30px] leading-none text-[var(--forest)]"><AnimatedCounter value="5,000+" /></strong>
-                <span className="mt-2 text-[11px] leading-[1.35] text-[#69716c]">Customers<br />Served</span>
-              </div>
-            </Reveal>
-          </div>
-
-          <Reveal direction="right" delay={0.22} className="relative min-h-[340px] overflow-hidden rounded-[15px] bg-[linear-gradient(145deg,#006c43_0%,#00814c_100%)] px-5 py-5 text-white md:col-span-2 xl:col-span-1 xl:min-h-0">
-            <Image src="/images/chat-support.png" alt="" width={48} height={48} className="h-11 w-11 object-contain" />
-            <h3 style={{ fontFamily: "var(--font-manrope), sans-serif" }} className="mt-6 max-w-[285px] text-[21px] font-extrabold leading-[1.08]">Need Help Choosing the Right Product?</h3>
-            <p className="mt-5 max-w-[285px] text-[13px] leading-6 text-white/85 sm:text-[14px]">Our team is always ready with expert guidance, product details and after-sales support.</p>
-            <a href="#contact" className="absolute bottom-8 left-8 z-10 inline-flex h-12 min-w-[220px] items-center justify-center gap-3 rounded-full bg-white px-6 text-[12px] font-black text-[var(--forest)] transition hover:-translate-y-0.5">Contact Support <ArrowRight size={15} /></a>
-            <div aria-hidden="true" className="pointer-events-none absolute -bottom-[52px] -right-[48px] size-[122px] rounded-full border-[10px] border-[#f7c400]" />
-          </Reveal>
+        <div className="mt-7 grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {visible.map((index) => {
+            const person = testimonials[index];
+            const selected = active === index;
+            return (
+              <article key={index} className="group min-w-0" onMouseEnter={() => setActive(index)} onMouseLeave={() => setActive(current => current === index ? null : current)}>
+                <button type="button" aria-label={`Read review by ${person.name}`} aria-expanded={selected} onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setActive(index); }} onBlur={() => setActive(current => current === index ? null : current)} onClick={() => setActive(index)} className="relative block aspect-[0.95/1] w-full overflow-hidden rounded-xl text-left focus-visible:outline-offset-4">
+                  <motion.div initial={false} animate={{ opacity: selected ? 0 : 1 }} transition={{ duration: reduce ? 0 : 0.25 }} className="absolute inset-0">
+                    <Image src={portraitImages[index]} alt="" fill sizes="(max-width:640px) 90vw, (max-width:1024px) 45vw, 25vw" className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]" />
+                  </motion.div>
+                  <motion.div initial={false} animate={{ opacity: selected ? 1 : 0, y: selected || reduce ? 0 : 12 }} transition={{ duration: reduce ? 0 : 0.3 }} className="absolute inset-0 flex flex-col bg-[linear-gradient(145deg,#006c43,#00482e)] p-5 text-white">
+                    <div className="flex items-center gap-2"><span className="text-[14px] text-[#ffd000]">★★★★★</span><span className="text-[10px]">5.0 Rating</span><Image src="/images/client-quote.png" alt="" width={24} height={24} className="ml-auto size-6 object-contain opacity-30" /></div>
+                    <p className="my-auto py-3 text-[13px] leading-5">{person.review}</p>
+                    <div className="flex items-center gap-3 border-l-2 border-[#ffd000] pl-3">
+                      <Image src={portraitImages[index]} alt="" width={32} height={32} className="size-8 rounded-full object-cover" />
+                      <div><strong className="block text-[12px]">{person.name}</strong><span className="text-[10px] text-white/80">{person.role}</span></div>
+                    </div>
+                  </motion.div>
+                </button>
+                {!selected && <><h3 className="mt-2 text-[14px] font-bold text-[var(--forest)]" style={{ fontFamily: "var(--font-manrope), sans-serif" }}>{person.name}</h3>
+                <p className="mt-1 text-[11px] text-[#59615c]">{person.role}</p></>}
+              </article>
+            );
+          })}
+        </div>
+        <div className="mt-6 flex items-center justify-center gap-4">
+          <button type="button" aria-label="Previous testimonials" onClick={() => changePage(-1)} className="grid size-9 place-items-center rounded-full bg-[#e3f0e9] text-[var(--forest)] transition hover:bg-[var(--forest)] hover:text-white"><ArrowRight className="rotate-180" size={16} /></button>
+          <div className="flex gap-2">{testimonials.map((person, i) => <button key={person.name} type="button" aria-label={`Show testimonials starting at ${person.name}`} aria-current={page === i ? "true" : undefined} onClick={() => { setPage(i); setActive(null); }} className={`size-2 rounded-full ${page === i ? "bg-[var(--forest)]" : "bg-[#cbd9d0]"}`} />)}</div>
+          <button type="button" aria-label="Next testimonials" onClick={() => changePage(1)} className="grid size-9 place-items-center rounded-full bg-[#e3f0e9] text-[var(--forest)] transition hover:bg-[var(--forest)] hover:text-white"><ArrowRight size={16} /></button>
         </div>
       </div>
     </section>
