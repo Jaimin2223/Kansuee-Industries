@@ -512,17 +512,17 @@ function Reach() {
   return (
     <section id="reach" className="overflow-hidden bg-white py-10 lg:h-[clamp(340px,34vw,500px)] lg:py-0">
       <div className="mx-auto grid h-full w-[min(calc(100%-3rem),1520px)] items-center gap-6 lg:w-[min(calc(100%-6rem),1520px)] lg:grid-cols-[minmax(0,0.32fr)_minmax(0,1fr)] lg:gap-4">
-        <Reveal direction="left">
+        <Reveal direction="left" className="min-w-0">
           <div className="mb-6 flex items-center gap-4">
             <span className="text-[10px] font-black uppercase tracking-[0.16em] text-[var(--forest)]">Our Reach</span>
             <span className="h-px w-12 bg-[var(--gold)]" />
           </div>
-          <h2 className="display-font max-w-[390px] text-[42px] leading-[0.92] text-[var(--forest-dark)] sm:text-[46px] lg:text-[48px]">
+          <h2 className="display-font max-w-[390px] text-[clamp(30px,8vw,42px)] leading-[1.02] text-[var(--forest-dark)] sm:text-[46px] lg:text-[48px]">
             <span className="block">Connecting</span>
-            <span className="block whitespace-nowrap">businesses across</span>
+            <span className="block">businesses across</span>
             <span className="block">the world.</span>
           </h2>
-          <p className="mt-5 max-w-[390px] text-[13px] leading-[1.55] text-[#6e7772] lg:text-[14px]">
+          <p className="mt-5 max-w-[390px] break-words text-[13px] leading-[1.55] text-[#6e7772] lg:text-[14px]">
             Explore our global supply and distribution network.
           </p>
           <a href="#contact" className="mt-7 inline-flex h-[48px] items-center justify-center rounded-[5px] border border-[var(--forest)] px-7 text-[12px] font-bold text-[var(--forest)] transition duration-300 hover:-translate-y-0.5 hover:bg-[var(--forest)] hover:text-white hover:shadow-lg">
@@ -573,12 +573,40 @@ function Testimonials() {
   ];
   const [page, setPage] = useState(0);
   const [active, setActive] = useState<number | null>(null);
+  const sliderRef = useRef<HTMLDivElement>(null);
+  const [visibleCount, setVisibleCount] = useState(1);
   const reduce = useReducedMotion();
-  const visible = Array.from({ length: 4 }, (_, i) => (page + i) % testimonials.length);
+  useEffect(() => {
+    const update = () => setVisibleCount(window.innerWidth >= 1024 ? 4 : window.innerWidth >= 640 ? 2 : 1);
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  const pageCount = testimonials.length - visibleCount + 1;
+
+  function goToSlide(index: number) {
+    const slider = sliderRef.current;
+    const card = slider?.children[index] as HTMLElement | undefined;
+    if (!slider || !card) return;
+    slider.scrollTo({ left: card.offsetLeft, behavior: reduce ? "instant" : "smooth" });
+    setActive(null);
+  }
+
+  function syncSlide() {
+    const slider = sliderRef.current;
+    if (!slider) return;
+    const cards = Array.from(slider.children) as HTMLElement[];
+    const nearest = cards.slice(0, pageCount).reduce((best, card, i) => Math.abs(card.offsetLeft - slider.scrollLeft) < Math.abs(cards[best].offsetLeft - slider.scrollLeft) ? i : best, 0);
+    setPage(nearest);
+  }
 
   function changePage(direction: number) {
-    setPage(current => (current + direction + testimonials.length) % testimonials.length);
-    setActive(null);
+    const slider = sliderRef.current;
+    if (!slider) return;
+    const maxScroll = slider.scrollWidth - slider.clientWidth;
+    if (direction > 0 && slider.scrollLeft >= maxScroll - 2) goToSlide(0);
+    else if (direction < 0 && slider.scrollLeft <= 2) slider.scrollTo({ left: maxScroll, behavior: reduce ? "instant" : "smooth" });
+    else goToSlide(Math.max(0, Math.min(pageCount - 1, page + direction)));
   }
 
   return (
@@ -588,12 +616,12 @@ function Testimonials() {
           <p className="mx-auto w-fit rounded-full border border-[#dce7df] bg-[#f2f7f3] px-4 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--forest)]">● Testimonial</p>
           <h2 className="display-font mt-4 text-balance text-[30px] leading-tight text-[var(--forest-dark)] sm:text-[38px]">Our Happy <span className="text-[var(--forest)]">Clients Say</span></h2>
         </Reveal>
-        <div className="mt-7 grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {visible.map((index) => {
+        <div ref={sliderRef} onScroll={syncSlide} className="hide-scrollbar relative mt-7 flex snap-x snap-mandatory items-start gap-5 overflow-x-auto pb-3">
+          {testimonials.map((_, index) => {
             const person = testimonials[index];
             const selected = active === index;
             return (
-              <article key={index} className="group min-w-0" onMouseEnter={() => setActive(index)} onMouseLeave={() => setActive(current => current === index ? null : current)}>
+              <article key={index} className="group min-w-0 shrink-0 snap-start basis-full sm:basis-[calc((100%-1.25rem)/2)] lg:basis-[calc((100%-3.75rem)/4)]" onMouseEnter={() => setActive(index)} onMouseLeave={() => setActive(current => current === index ? null : current)}>
                 <button type="button" aria-label={`Read review by ${person.name}`} aria-expanded={selected} onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setActive(index); }} onBlur={() => setActive(current => current === index ? null : current)} onClick={() => setActive(index)} className="relative block aspect-[0.95/1] w-full overflow-hidden rounded-xl text-left focus-visible:outline-offset-4">
                   <motion.div initial={false} animate={{ opacity: selected ? 0 : 1 }} transition={{ duration: reduce ? 0 : 0.25 }} className="absolute inset-0">
                     <Image src={portraitImages[index]} alt="" fill sizes="(max-width:640px) 90vw, (max-width:1024px) 45vw, 25vw" className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]" />
@@ -615,7 +643,7 @@ function Testimonials() {
         </div>
         <div className="mt-6 flex items-center justify-center gap-4">
           <button type="button" aria-label="Previous testimonials" onClick={() => changePage(-1)} className="grid size-9 place-items-center rounded-full bg-[#e3f0e9] text-[var(--forest)] transition hover:bg-[var(--forest)] hover:text-white"><ArrowRight className="rotate-180" size={16} /></button>
-          <div className="flex gap-2">{testimonials.map((person, i) => <button key={person.name} type="button" aria-label={`Show testimonials starting at ${person.name}`} aria-current={page === i ? "true" : undefined} onClick={() => { setPage(i); setActive(null); }} className={`size-2 rounded-full ${page === i ? "bg-[var(--forest)]" : "bg-[#cbd9d0]"}`} />)}</div>
+          <div className="flex gap-2">{testimonials.slice(0, pageCount).map((person, i) => <button key={person.name} type="button" aria-label={`Show testimonials starting at ${person.name}`} aria-current={page === i ? "true" : undefined} onClick={() => goToSlide(i)} className={`size-2 rounded-full ${page === i ? "bg-[var(--forest)]" : "bg-[#cbd9d0]"}`} />)}</div>
           <button type="button" aria-label="Next testimonials" onClick={() => changePage(1)} className="grid size-9 place-items-center rounded-full bg-[#e3f0e9] text-[var(--forest)] transition hover:bg-[var(--forest)] hover:text-white"><ArrowRight size={16} /></button>
         </div>
       </div>
