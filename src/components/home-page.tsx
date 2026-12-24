@@ -816,7 +816,7 @@ function Loader({ onComplete }: { onComplete: () => void }) {
             </motion.div>
             </div>
             <div className="mt-7 h-1 w-52 overflow-hidden rounded-full bg-white/15"><motion.div className="h-full origin-left bg-[var(--lime)]" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: reduce ? 0 : 1, ease: "easeInOut" }} /></div>
-            <p className="mt-4 text-xs font-bold uppercase tracking-[0.35em] text-white/65">Built on Trust</p>
+            <p className="mt-4 text-xs font-bold tracking-[0.3em] text-white/65">Brand for Every Hand</p>
           </div>
         </motion.div>
       )}
