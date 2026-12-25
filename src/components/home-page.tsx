@@ -548,6 +548,16 @@ function MissionVision() {
   );
 }
 
+// Illustrative regions aligned to the pins in container-map.png.
+const supplyRegions = [
+  { name: "Canada", x: 264, y: 175 },
+  { name: "United Kingdom", x: 456, y: 140 },
+  { name: "Middle East", x: 600, y: 230 },
+  { name: "Southeast Asia", x: 727, y: 312 },
+  { name: "Southern Africa", x: 530, y: 408 },
+  { name: "Australia", x: 850, y: 430 },
+];
+
 function Reach() {
   const reduce = useReducedMotion();
   return (
@@ -580,6 +590,24 @@ function Reach() {
               sizes="(max-width:1024px) 100vw, 72vw"
               className="object-contain object-center"
             />
+            <svg
+              viewBox="0 0 977 550"
+              preserveAspectRatio="xMidYMid meet"
+              className="pointer-events-none absolute inset-0 h-full w-full"
+              role="img"
+              aria-label="Illustrative supply regions: Canada, United Kingdom, Middle East, Southeast Asia, Southern Africa and Australia. Manufacturing base in Ahmedabad."
+            >
+              {supplyRegions.map(({ name, x, y }) => {
+                const width = Math.max(name.length * 8 + 16, 114);
+                return (
+                  <g key={name} transform={`translate(${x - width / 2}, ${y + 21})`}>
+                    <rect width={width} height={42} rx={5} fill="white" stroke="#dce7df" />
+                    <text x={width / 2} y={16} textAnchor="middle" fill="#174631" fontSize={13} fontWeight={600} fontFamily="Arial, sans-serif">{name}</text>
+                    <text x={width / 2} y={32} textAnchor="middle" fill="#59615c" fontSize={11} fontFamily="Arial, sans-serif">Supply Locations</text>
+                  </g>
+                );
+              })}
+            </svg>
           </Reveal>
           <Reveal delay={0.1} className="absolute bottom-1 left-0 w-[180px] rounded-[8px] border border-[#dfe8e3] bg-white px-3 py-2.5 shadow-[0_6px_14px_rgba(0,60,40,.05)] sm:bottom-5 lg:bottom-[54px] lg:w-[180px]">
             <div className="flex items-center gap-2.5">
