@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
 import { siteAssets } from "@/data/site-assets";
+import { PinnedFactoryFilm } from "./pinned-factory-film";
 import type { TapeModel } from "./product-tape-preview";
 
 const ProductTapePreview = dynamic(() => import("./product-tape-preview"), { ssr: false });
@@ -114,35 +115,39 @@ function subscribeToMotionPreference(update: () => void) {
 
 const easeOut = [0.22, 1, 0.36, 1] as const;
 const viewport = { once: true, margin: "0px 0px -12px 0px" } as const;
-const entrances = {
-  heading: { y: 24 },
-  rise: { y: 14 },
-  card: { y: 22, scale: 0.975 },
-  map: { scale: 0.955 },
-  left: { x: -38 },
-  right: { x: 38 },
-};
-type Entrance = keyof typeof entrances;
-const settled = { opacity: 1, x: 0, y: 0, scale: 1 };
+const settled = { opacity: 1, y: 0 };
 
 // Keep section backgrounds and anchor positions fixed. Only the content enters.
-function revealProps(reduce: boolean, effect: Entrance, delay = 0) {
+function revealProps(reduce: boolean, delay = 0) {
   return {
-    initial: { opacity: 0, ...entrances[effect] },
+    initial: { opacity: 0, y: 14 },
     animate: reduce ? settled : undefined,
     whileInView: settled,
     viewport,
-    transition: reduce ? { duration: 0 } : {
-      duration: effect === "rise" ? 0.55 : 0.78, ease: easeOut, delay,
-    },
+    transition: reduce ? { duration: 0 } : { duration: 0.55, ease: easeOut, delay },
   };
 }
 
-function Reveal({ children, className, effect = "rise", delay }: {
-  children: ReactNode; className?: string; effect?: Entrance; delay?: number;
+function Reveal({ children, className, delay }: {
+  children: ReactNode; className?: string; delay?: number;
 }) {
   const reduce = useReducedMotion();
-  return <motion.div className={className} {...revealProps(reduce, effect, delay)}>{children}</motion.div>;
+  return <motion.div className={className} {...revealProps(reduce, delay)}>{children}</motion.div>;
+}
+
+function ScrollHeading({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end 58%"] });
+  const y = useTransform(scrollYProgress, [0, 1], [22, 0]);
+  const opacity = useTransform(scrollYProgress, [0, 0.8], [0.35, 1]);
+  const clipPath = useTransform(scrollYProgress, [0, 0.85], ["inset(0% 0% 24% 0%)", "inset(-7% -1% -7% -1%)"]);
+
+  return (
+    <div ref={ref} className={className}>
+      <motion.div style={{ y: reduce ? 0 : y, opacity: reduce ? 1 : opacity, clipPath: reduce ? "none" : clipPath }}>{children}</motion.div>
+    </div>
+  );
 }
 
 function Kicker({ children, centered = false }: { children: ReactNode; centered?: boolean }) {
@@ -255,64 +260,130 @@ function Navbar({ ready }: { ready: boolean }) {
   );
 }
 
-function Hero({ ready }: { ready: boolean }) {
-  const ref = useRef<HTMLElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
+// Hero copy timeline, as fractions of the film. Each beat clears before the
+// next one enters, on the film's own cuts (0.264, 0.539, 0.731 and 0.867).
+type HeroRange = readonly [start: number, end: number];
+const heroBeats = {
+  intro: { exit: [0.17, 0.235] },
+  trust: { enter: [0.29, 0.35], exit: [0.46, 0.52] },
+  quality: { enter: [0.555, 0.61], exit: [0.66, 0.715] },
+  technology: { enter: [0.75, 0.81] },
+} satisfies Record<string, { enter?: HeroRange; exit?: HeroRange }>;
+
+// Symmetric, so scrolling back up plays the same movement in reverse.
+const heroEase = (t: number) => t * t * (3 - 2 * t);
+const heroStagger = 0.012;
+
+function useHeroBeat(progress: MotionValue<number>, { enter, exit }: { enter?: HeroRange; exit?: HeroRange }, order = 0) {
   const reduce = useReducedMotion();
-  const onScreen = useInView(ref, { margin: "80px 0px" });
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const copyY = useTransform(scrollYProgress, [0, 0.65], [0, -38]);
-  const videoScale = useTransform(scrollYProgress, [0, 1], [1, 1.12]);
-  const videoY = useTransform(scrollYProgress, [0, 1], ["0%", "5%"]);
+  const offset = order * heroStagger;
+  const points = [...(enter ?? []), ...(exit ?? [])].map((point) => point + offset);
+  const opacity = useTransform(progress, points, [...(enter ? [0, 1] : []), ...(exit ? [1, 0] : [])], { ease: heroEase });
+  const y = useTransform(progress, points, [...(enter ? [24, 0] : []), ...(exit ? [0, -20] : [])], { ease: heroEase });
+  return reduce ? { opacity: 1, y: 0 } : { opacity, y };
+}
 
-  useEffect(() => {
-    const player = video.current;
-    if (!player) return;
-    if (reduce || !onScreen) player.pause();
-    else if (player.paused) void player.play().catch(() => {});
-  }, [reduce, onScreen]);
+function HeroStatement({ progress, beat, lead, accent }: {
+  progress: MotionValue<number>;
+  beat: { enter?: HeroRange; exit?: HeroRange };
+  lead: string;
+  accent: string;
+}) {
+  const leadStyle = useHeroBeat(progress, beat);
+  const accentStyle = useHeroBeat(progress, beat, 1);
+  return (
+    <p className="hero-title motion-safe:[grid-area:1/1] motion-reduce:text-xl">
+      <motion.span className="block motion-reduce:inline" style={leadStyle}>{lead}</motion.span>{" "}
+      <motion.span className="hero-accent block motion-reduce:inline" style={accentStyle}>{accent}</motion.span>
+    </p>
+  );
+}
 
-  function intro(delay: number, y: number) {
-    const start = { opacity: 0, y };
-    return {
-      initial: start,
-      animate: ready ? { opacity: 1, y: 0 } : start,
-      transition: reduce ? { duration: 0 } : { duration: 0.72, ease: easeOut, delay },
-    };
-  }
+function Hero({ ready }: { ready: boolean }) {
+  const reduce = useReducedMotion();
+  const filmProgress = useMotionValue(0);
+  // The film advances in decoded frames. Ease between them so the copy glides.
+  const copyProgress = useSpring(filmProgress, { stiffness: 170, damping: 28, mass: 0.6, restDelta: 0.0005 });
+  const company = useHeroBeat(copyProgress, heroBeats.intro);
+  const headline = useHeroBeat(copyProgress, heroBeats.intro, 1);
+  const accent = useHeroBeat(copyProgress, heroBeats.intro, 2);
+  // The CTA closes the opening beat, then returns once the last line has landed.
+  const ctaPoints = [0.195, 0.26, 0.82, 0.88];
+  const ctaOpacity = useTransform(copyProgress, ctaPoints, [1, 0, 0, 1], { ease: heroEase });
+  const ctaY = useTransform(copyProgress, ctaPoints, [0, -20, 24, 0], { ease: heroEase });
+  const ctaPointer = useTransform(ctaOpacity, (opacity) => opacity >= 0.4 ? "auto" : "none");
 
   return (
-    <section id="home" ref={ref} className="relative h-screen min-h-[360px] overflow-hidden supports-[height:100dvh]:h-[100dvh]">
-      <motion.div className="absolute inset-0" style={{ scale: reduce ? 1 : videoScale, y: reduce ? 0 : videoY }}>
-        <video
-          ref={video}
-          autoPlay={onScreen && !reduce}
-          muted
-          loop
-          playsInline
-          preload="auto"
-          aria-label="Kansuee adhesive tape manufacturing"
-          className="absolute inset-0 h-full w-full origin-top-left scale-[1.15] object-cover object-left-top"
+    <PinnedFactoryFilm progress={filmProgress} reduceMotion={reduce}>
+      <div className="hero-copy pointer-events-none relative z-10 mx-auto flex h-full w-[min(calc(100%-3rem),1520px)] items-end lg:w-[min(calc(100%-6rem),1520px)]">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
+          transition={{ duration: reduce ? 0 : 0.8, ease: easeOut }}
+          className="w-full max-w-[46rem]"
         >
-          <source src={siteAssets.heroVideo} type="video/mp4" />
-        </video>
-      </motion.div>
-      <div className="absolute inset-0 bg-[linear-gradient(271.43deg,rgba(23,107,58,0.1)_36.71%,rgba(0,0,0,0.65)_96.43%)]" />
-      <div className="noise absolute inset-0 opacity-10 mix-blend-soft-light" />
-      <motion.div style={{ y: reduce ? 0 : copyY }} className="section-shell relative z-10 flex h-full items-center justify-center pt-[82px] text-center text-white">
-        <div className="flex max-w-[820px] flex-col items-center">
-          <motion.div {...intro(0.03, 12)} className="mb-3 flex items-center justify-center gap-2 text-[8px] font-bold uppercase tracking-[0.08em] sm:mb-5 sm:text-[11px] lg:text-[13px]">
-            <span className="h-[2px] w-8 bg-[var(--lime)]" /> Kansuee Industries Pvt. Ltd.
+          <div className="grid items-end motion-reduce:gap-2">
+            <div className="motion-safe:[grid-area:1/1]">
+              <motion.p style={company} className="hero-eyebrow">
+                Kansuee Industries Pvt. Ltd.
+              </motion.p>
+              <h1 className="hero-title">
+                <motion.span className="block" style={headline}>Manufacturer of</motion.span>{" "}
+                <motion.span className="block" style={headline}>Reliable Hardware &amp;</motion.span>{" "}
+                <motion.span className="hero-accent block" style={accent}>Stationery Solutions</motion.span>
+              </h1>
+            </div>
+            <HeroStatement progress={copyProgress} beat={heroBeats.trust} lead="Built on" accent="Trust" />
+            <HeroStatement progress={copyProgress} beat={heroBeats.quality} lead="Driven by" accent="Quality" />
+            <HeroStatement progress={copyProgress} beat={heroBeats.technology} lead="Powered by" accent="Technology" />
+          </div>
+          <motion.div
+            style={reduce ? { opacity: 1, y: 0, pointerEvents: "auto" } : { opacity: ctaOpacity, y: ctaY, pointerEvents: ctaPointer }}
+            className="hero-action w-fit has-[:focus-visible]:pointer-events-auto! has-[:focus-visible]:transform-none! has-[:focus-visible]:opacity-100!"
+          >
+            <a href="#contact" className="hero-cta group">
+              ENQUIRY NOW <ArrowRight size={18} strokeWidth={2.25} aria-hidden="true" className="transition-transform duration-300 ease-out motion-safe:group-hover:translate-x-1" />
+            </a>
           </motion.div>
-          <h1 className="display-font overflow-clip [overflow-clip-margin:0.2em] text-balance text-[clamp(1.55rem,2.8vw,3rem)] font-bold leading-[1.08] tracking-[-0.035em]">
-            <motion.span className="block" {...intro(0.1, 26)}>Manufacturer of Reliable</motion.span>
-            <motion.span className="block" {...intro(0.2, 32)}>Hardware <span className="text-white">&amp;</span> <span className="text-[rgba(187,215,1,1)]">Stationery Solutions</span></motion.span>
-          </h1>
-          <motion.p {...intro(0.3, 12)} className="mt-3 text-[8px] font-medium text-white/80 sm:mt-4 sm:text-[11px] lg:text-sm">Built on Trust&nbsp; | &nbsp;Driven by Quality&nbsp; | &nbsp;Powered by Technology</motion.p>
-          <motion.a href="#contact" {...intro(0.37, 10)} whileHover={reduce ? undefined : { scale: 1.035, transition: { duration: 0.2 } }} whileTap={reduce ? undefined : { scale: 0.98 }} className="mt-4 inline-flex h-[38px] min-w-[150px] items-center justify-center gap-3 rounded-md bg-[rgba(187,215,1,1)] px-5 text-[10px] font-black text-black transition-shadow duration-300 hover:shadow-[0_18px_70px_rgba(187,215,1,.32)] sm:h-[46px] sm:min-w-[180px] sm:text-xs lg:h-[54px] lg:min-w-[230px] lg:gap-5 lg:text-base">ENQUIRY NOW <ArrowRight size={16} /></motion.a>
-        </div>
+        </motion.div>
+      </div>
+    </PinnedFactoryFilm>
+  );
+}
+
+function GalleryImage({ image, slot, sizes, onSelect }: {
+  image: { src: string; alt: string };
+  slot: number;
+  sizes: string;
+  onSelect: () => void;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
+  const scale = useTransform(scrollYProgress, [0, 0.38, 0.62, 1], [1.16, 1, 1, 1.1]);
+  const y = useTransform(scrollYProgress, [0, 0.38, 0.62, 1], ["5%", "0%", "0%", "-4%"]);
+  const x = useTransform(scrollYProgress, [0, 0.38, 0.62, 1], [`${(slot - 1) * 4}%`, "0%", "0%", `${(1 - slot) * 3}%`]);
+  const mask = useTransform(scrollYProgress, (progress) => `inset(${11 * (1 - Math.min(1, progress / 0.34))}% 0 0)`);
+
+  return (
+    <button ref={ref} type="button" onClick={onSelect} disabled={slot === 1} aria-label={slot === 1 ? image.alt : `Move ${image.alt} to center`} className="relative block h-full w-full overflow-hidden rounded-lg disabled:cursor-default">
+      <motion.div className="absolute inset-0" style={{ clipPath: reduce ? "none" : mask }}>
+        <motion.div className="absolute inset-0" style={reduce ? { x: 0, y: 0, scale: 1 } : { x, y, scale }}>
+          <AnimatePresence initial={false}>
+            <motion.div
+              key={image.src}
+              className="absolute inset-0"
+              initial={{ opacity: 0.35, scale: 1.04 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={reduce ? { duration: 0 } : { duration: 0.38, ease: easeOut }}
+            >
+              <Image src={image.src} alt={image.alt} fill sizes={sizes} className="object-cover transition-transform duration-700 motion-safe:group-hover:scale-[1.03]" />
+            </motion.div>
+          </AnimatePresence>
+        </motion.div>
       </motion.div>
-    </section>
+    </button>
   );
 }
 
@@ -323,7 +394,6 @@ function About() {
     { src: siteAssets.about.stationery, alt: "Stationery products on a desk" },
   ];
   const [positions, setPositions] = useState([0, 1, 2]);
-  const reduceMotion = useReducedMotion();
   function swapWithCenter(slot: number) {
     if (slot === 1) return;
     setPositions(current => {
@@ -333,32 +403,14 @@ function About() {
     });
   }
   function galleryImage(slot: number, sizes: string) {
-    const image = images[positions[slot]];
-    return (
-      <button type="button" onClick={() => swapWithCenter(slot)} disabled={slot === 1} aria-label={slot === 1 ? image.alt : `Move ${image.alt} to center`} className="relative block h-full w-full overflow-hidden rounded-lg disabled:cursor-default">
-        <AnimatePresence>
-          <motion.div
-            key={image.src}
-            className="absolute inset-0"
-            initial={{ opacity: 0.35, scale: 1.12, x: `${(slot - 1) * 5}%` }}
-            animate={reduceMotion ? { opacity: 1, scale: 1, x: "0%" } : undefined}
-            whileInView={{ opacity: 1, scale: 1, x: "0%" }}
-            viewport={viewport}
-            exit={{ opacity: 0, scale: 1.04, transition: { duration: reduceMotion ? 0 : 0.38 } }}
-            transition={reduceMotion ? { duration: 0 } : { duration: 0.88, delay: slot * 0.055, ease: easeOut }}
-          >
-            <Image src={image.src} alt={image.alt} fill sizes={sizes} className="object-cover transition-transform duration-700 motion-safe:group-hover:scale-[1.03]" />
-          </motion.div>
-        </AnimatePresence>
-      </button>
-    );
+    return <GalleryImage image={images[positions[slot]]} slot={slot} sizes={sizes} onSelect={() => swapWithCenter(slot)} />;
   }
   return (
-    <section id="about" className="overflow-hidden py-10 lg:pb-5 lg:pt-16">
+    <section id="about" className="overflow-clip py-10 lg:pb-5 lg:pt-16">
       <div className="mx-auto w-[min(calc(100%-3rem),1520px)] lg:w-[min(calc(100%-6rem),1520px)]">
         <div className="grid gap-5 lg:grid-cols-[330px_1fr] lg:items-start lg:gap-[0px]">
           <Reveal><Kicker>About Kansuee</Kicker></Reveal>
-          <Reveal effect="heading" delay={0.06}><h2 className="display-font text-[34px] leading-[1.08] text-[var(--forest-dark)] sm:text-[40px] lg:text-[42px]">Reliable Adhesive Tapes And Stationery Solutions For Every Industry.</h2></Reveal>
+          <ScrollHeading><h2 className="display-font text-[34px] leading-[1.08] text-[var(--forest-dark)] sm:text-[40px] lg:text-[42px]">Reliable Adhesive Tapes And Stationery Solutions For Every Industry.</h2></ScrollHeading>
         </div>
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-[0.72fr_1.45fr_0.72fr] lg:items-start lg:gap-6">
           <div className="sm:col-span-1">
@@ -368,7 +420,7 @@ function About() {
           <div className="sm:col-span-1">
             <div className="relative aspect-[1.25/1] overflow-hidden rounded-lg about-card-shadow lg:h-[clamp(320px,33vw,480px)] lg:aspect-auto">{galleryImage(1, "(max-width:640px) 100vw, 48vw")}</div>
           </div>
-          <div className="sm:col-span-2 lg:col-span-1">
+          <div className="sm:col-span-2 lg:col-span-1 lg:motion-safe:sticky lg:motion-safe:top-[105px]">
             <div className="group relative aspect-[4/3] overflow-hidden rounded-lg about-card-shadow lg:h-[clamp(150px,16vw,230px)] lg:aspect-auto">{galleryImage(2, "(max-width:1024px) 100vw, 25vw")}</div>
             <Reveal className="mt-7" delay={0.08}><span className="mb-5 block h-[3px] w-12 bg-[var(--gold)]" /><p className="text-[13px] leading-[1.65] text-[#425149] lg:text-[15px]">Our advanced manufacturing capabilities, quality processes and focus on innovation ensure reliable, high-performance products for diverse applications.</p></Reveal>
           </div>
@@ -382,6 +434,9 @@ function Stats() {
   const sectionRef = useRef<HTMLElement>(null);
   const inView = useInView(sectionRef, { once: true, amount: 0.25 });
   const reduceMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start end", "end start"] });
+  const photoY = useTransform(scrollYProgress, [0, 0.42, 0.58, 1], ["-4%", "0%", "0%", "4%"]);
+  const photoScale = useTransform(scrollYProgress, [0, 0.42, 0.58, 1], [1.1, 1, 1, 1.1]);
   const progress = useMotionValue(0);
 
   useEffect(() => {
@@ -396,7 +451,7 @@ function Stats() {
 
   return (
     <section ref={sectionRef} aria-label="Kansuee at a glance" className="relative isolate overflow-hidden bg-[#00462d] py-10 sm:py-14 lg:py-[70px]">
-      <Image src="/images/stats-factory.png" alt="" fill sizes="100vw" className="-z-30 object-cover object-center" />
+      <MotionImage src="/images/stats-factory.png" alt="" fill sizes="100vw" className="-z-30 object-cover object-center" style={reduceMotion ? { y: 0, scale: 1 } : { y: photoY, scale: photoScale }} />
       <div aria-hidden="true" className="absolute inset-0 -z-20 bg-[#00482d]/55" />
       <Image src="/images/stats-overlay.png" alt="" fill sizes="100vw" className="-z-10 object-fill opacity-55" />
       <Image src="/images/stats-vignette.png" alt="" fill sizes="100vw" className="-z-10 object-fill" />
@@ -449,6 +504,21 @@ function ProductVisual({ product, active }: { product: Product; active: boolean 
   );
 }
 
+function ProductScroll({ index, children }: { index: number; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "start 46%"] });
+  const start = index * 0.07;
+  const y = useTransform(scrollYProgress, [start, 0.83 + start], [24 + index * 9, 0]);
+  const opacity = useTransform(scrollYProgress, [start, 0.8 + start], [0.5, 1]);
+
+  return (
+    <motion.div ref={ref} className="relative hover:z-20 focus-within:z-20 focus-within:opacity-100!" style={reduce ? { y: 0, opacity: 1 } : { y, opacity }}>
+      {children}
+    </motion.div>
+  );
+}
+
 function Products() {
   const reduceMotion = useReducedMotion();
   const [division, setDivision] = useState<"hardware" | "stationery">("hardware");
@@ -466,11 +536,11 @@ function Products() {
   return (
     <section id="products" className="relative overflow-hidden pb-16 pt-10 lg:py-14">
       <div className="mx-auto w-[min(calc(100%-3rem),1160px)]">
-        <Reveal effect="heading" className="text-center">
+        <ScrollHeading className="text-center">
           <p className="mx-auto mb-3 w-fit rounded-full border border-[#dce7df] bg-[#f2f7f3] px-4 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--forest)]">● Our Product Divisions</p>
           <h2 className="display-font text-balance text-[30px] leading-tight text-[var(--forest-dark)] sm:text-[42px]">Two Divisions. One <span className="text-[var(--forest)]">Commitment To Quality.</span></h2>
           <p className="mx-auto mt-3 max-w-[620px] text-[14px] leading-6 text-[#536058]">A focused range of industrial adhesive tapes and everyday stationery, designed for businesses and institutions.</p>
-        </Reveal>
+        </ScrollHeading>
         <div className="mx-auto mt-5 flex w-fit max-w-full overflow-hidden rounded-full border border-[#89a99a]" aria-label="Product divisions">
           {(["hardware", "stationery"] as const).map((tab) => (
             <button key={tab} type="button" aria-pressed={division === tab} onClick={() => setDivision(tab)} className={`relative isolate flex items-center justify-center gap-2 px-4 py-2.5 text-[12px] font-bold transition-colors sm:px-6 ${division === tab ? "text-white" : "text-[var(--forest)] hover:bg-[#eef5ef]"}`}>
@@ -483,7 +553,7 @@ function Products() {
         <AnimatePresence mode="wait">
         <motion.div key={division} exit={{ opacity: 0, y: reduceMotion ? 0 : -10 }} transition={{ duration: reduceMotion ? 0 : 0.22 }} className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {products.map((product, i) => (
-            <Reveal key={product.title} effect="card" delay={i * 0.07} className="relative hover:z-20 focus-within:z-20">
+            <ProductScroll key={product.title} index={i}>
               <HoverTilt>
               <article className={`group relative flex h-full min-h-[340px] flex-col items-center rounded-[14px] border border-[#e3e9e4] px-5 pb-5 pt-7 shadow-[0_6px_20px_rgba(0,60,40,.07)] transition-[background-color,box-shadow] duration-500 hover:z-10 hover:bg-[#bbd701] hover:shadow-[0_14px_32px_rgba(0,60,40,.14)] focus-within:z-10 focus-within:bg-[#bbd701] ${touchProduct === product.title ? "bg-[#bbd701]" : "bg-white"}`}>
                 <span aria-hidden="true" className="pointer-events-none absolute inset-x-4 top-0 h-px origin-center scale-x-0 bg-gradient-to-r from-transparent via-white to-transparent transition-transform duration-500 group-hover:scale-x-100 group-focus-within:scale-x-100" />
@@ -499,7 +569,7 @@ function Products() {
                 </div>
               </article>
               </HoverTilt>
-            </Reveal>
+            </ProductScroll>
           ))}
         </motion.div>
         </AnimatePresence>
@@ -516,8 +586,12 @@ function MissionVision() {
   const reduce = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
   // Keep the original crop while the panels are centered. The extra scale covers the moving edges.
-  const scale = useTransform(scrollYProgress, [0, 0.42, 0.58, 1], [1.08, 1, 1, 1.08]);
-  const y = useTransform(scrollYProgress, [0, 0.42, 0.58, 1], ["-3.5%", "0%", "0%", "3.5%"]);
+  const scale = useTransform(scrollYProgress, [0, 0.42, 0.58, 1], [1.13, 1, 1, 1.13]);
+  const y = useTransform(scrollYProgress, [0, 0.42, 0.58, 1], ["-5.5%", "0%", "0%", "5.5%"]);
+  const left = useTransform(scrollYProgress, [0, 0.4, 0.62, 1], ["-17%", "0%", "0%", "-11%"]);
+  const right = useTransform(scrollYProgress, [0.06, 0.45, 0.64, 1], ["17%", "0%", "0%", "11%"]);
+  const panelY = useTransform(scrollYProgress, [0, 0.36, 0.66, 1], [18, 0, 0, -12]);
+  const panelOpacity = useTransform(scrollYProgress, [0, 0.34, 0.68, 1], [0.5, 1, 1, 0.6]);
   const photoStyle = reduce ? { scale: 1, y: 0 } : { scale, y };
   const panels = [
     { icon: Target, title: "What Drives Us", text: "Delivering dependable adhesive solutions through quality, innovation and consistent performance." },
@@ -533,8 +607,7 @@ function MissionVision() {
         {panels.map(({ icon: Icon, title, text }, i) => (
           <motion.div
             key={title}
-            {...revealProps(reduce, i === 0 ? "left" : "right", i * 0.08)}
-            style={{ top: "26.1%", height: "47.7%", width: "27.25%" }}
+            style={{ top: "26.1%", height: "47.7%", width: "27.25%", x: reduce ? 0 : i === 0 ? left : right, opacity: reduce ? 1 : panelOpacity }}
             className={`absolute bg-[rgba(0,74,49,.88)] text-white ${
               i === 0
                 ? "left-0 [clip-path:polygon(0_0,100%_0,83%_100%,0_100%)]"
@@ -553,14 +626,14 @@ function MissionVision() {
 
       <div className="relative z-10 flex flex-col justify-center gap-4 px-4 py-8 sm:flex-row sm:items-center sm:gap-5 sm:px-6 sm:py-12 xl:hidden">
         {panels.map(({ icon: Icon, title, text }, i) => (
-          <Reveal key={title} delay={i * 0.07} className="w-full sm:w-1/2">
+          <motion.div key={title} style={reduce ? { y: 0, opacity: 1 } : { y: panelY, opacity: panelOpacity }} className="w-full sm:w-1/2">
             <div className={`min-h-[165px] bg-[rgba(0,74,49,.9)] px-6 py-4 text-white shadow-[0_18px_45px_rgba(0,35,25,.18)] ${i === 0 ? "[clip-path:polygon(0_0,100%_0,94%_100%,0_100%)]" : "pl-10 [clip-path:polygon(6%_0,100%_0,100%_100%,0_100%)]"}`}>
               <Icon size={28} strokeWidth={1.7} />
               <h3 style={{ fontFamily: "var(--font-manrope), sans-serif" }} className="mt-4 text-[22px] font-bold leading-tight">{title}</h3>
               <span className="mt-3 block h-[3px] w-12 rounded-full bg-[var(--lime)]" />
               <p className="mt-5 max-w-[240px] text-[13px] leading-5 text-white/90">{text}</p>
             </div>
-          </Reveal>
+          </motion.div>
         ))}
       </div>
     </section>
@@ -579,6 +652,11 @@ const supplyRegions = [
 
 function Reach() {
   const reduce = useReducedMotion();
+  const mapRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: mapRef, offset: ["start end", "end start"] });
+  const mapScale = useTransform(scrollYProgress, [0, 0.38, 0.7, 1], [0.93, 1, 1, 0.98]);
+  const mapY = useTransform(scrollYProgress, [0, 0.38, 0.7, 1], [18, 0, 0, -12]);
+  const mapOpacity = useTransform(scrollYProgress, [0, 0.38], [0.6, 1]);
   return (
     <section id="reach" className="relative overflow-hidden bg-white py-10 lg:h-[clamp(340px,34vw,500px)] lg:py-0">
       <div className="mx-auto grid h-full w-[min(calc(100%-3rem),1520px)] items-center gap-6 lg:w-[min(calc(100%-6rem),1520px)] lg:grid-cols-[minmax(0,0.32fr)_minmax(0,1fr)] lg:gap-4">
@@ -587,11 +665,13 @@ function Reach() {
             <span className="text-[10px] font-black uppercase tracking-[0.16em] text-[var(--forest)]">Our Reach</span>
             <span className="h-px w-12 bg-[var(--gold)]" />
           </div>
-          <h2 className="display-font max-w-[390px] overflow-clip [overflow-clip-margin:0.2em] text-[clamp(30px,8vw,42px)] leading-[1.02] text-[var(--forest-dark)] sm:text-[46px] lg:text-[48px]">
-            <motion.span className="block" {...revealProps(reduce, "heading")}>Connecting</motion.span>
-            <motion.span className="block" {...revealProps(reduce, "heading", 0.06)}>businesses across</motion.span>
-            <motion.span className="block" {...revealProps(reduce, "heading", 0.12)}>the world.</motion.span>
-          </h2>
+          <ScrollHeading>
+            <h2 className="display-font max-w-[390px] overflow-clip [overflow-clip-margin:0.2em] text-[clamp(30px,8vw,42px)] leading-[1.02] text-[var(--forest-dark)] sm:text-[46px] lg:text-[48px]">
+              <span className="block">Connecting</span>
+              <span className="block">businesses across</span>
+              <span className="block">the world.</span>
+            </h2>
+          </ScrollHeading>
           <p className="mt-5 max-w-[390px] break-words text-[13px] leading-[1.55] text-[#6e7772] lg:text-[14px]">
             Explore our global supply and distribution network.
           </p>
@@ -600,8 +680,8 @@ function Reach() {
           </a>
         </div>
 
-        <div className="relative h-[260px] sm:h-[360px] lg:h-full">
-          <Reveal effect="map" className="relative h-full w-full overflow-hidden">
+        <div ref={mapRef} className="relative h-[260px] sm:h-[360px] lg:h-full">
+          <motion.div className="relative h-full w-full overflow-hidden" style={reduce ? { scale: 1, y: 0, opacity: 1 } : { scale: mapScale, y: mapY, opacity: mapOpacity }}>
             <Image
               src={siteAssets.map}
               alt="Global manufacturing and supply location map"
@@ -627,7 +707,7 @@ function Reach() {
                 );
               })}
             </svg>
-          </Reveal>
+          </motion.div>
           <Reveal delay={0.1} className="absolute bottom-1 left-0 w-[180px] rounded-[8px] border border-[#dfe8e3] bg-white px-3 py-2.5 shadow-[0_6px_14px_rgba(0,60,40,.05)] sm:bottom-5 lg:bottom-[54px] lg:w-[180px]">
             <div className="flex items-center gap-2.5">
               <span className="grid size-[29px] shrink-0 place-items-center rounded-full bg-[rgba(0,107,63,1)]">
@@ -699,19 +779,19 @@ function Testimonials() {
   return (
     <section id="testimonials" className="bg-[#fafafa] py-10 lg:py-12">
       <div className="mx-auto w-[min(calc(100%-3rem),1040px)]">
-        <Reveal effect="heading" className="text-center">
+        <ScrollHeading className="text-center">
           <p className="mx-auto flex w-fit items-center gap-2 rounded-full border border-[#dce7df] bg-[rgba(242,248,243,1)] px-4 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[rgba(0,91,53,1)]">
             <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-[rgba(245,201,40,1)]" />
             Testimonial
           </p>
           <h2 className="display-font mt-4 text-balance text-[30px] leading-tight text-[var(--forest-dark)] sm:text-[38px]">Our Happy <span className="text-[rgba(0,107,60,1)]">Clients Say</span></h2>
-        </Reveal>
+        </ScrollHeading>
         <div ref={sliderRef} onScroll={syncSlide} className="hide-scrollbar relative mt-7 flex snap-x snap-mandatory items-start gap-5 overflow-x-auto pb-3">
           {testimonials.map((_, index) => {
             const person = testimonials[index];
             const selected = active === index;
             return (
-              <motion.article key={index} {...revealProps(reduce, "rise", (index % visibleCount) * 0.065)} className="group min-w-0 shrink-0 snap-start basis-full sm:basis-[calc((100%-1.25rem)/2)] lg:basis-[calc((100%-3.75rem)/4)]" onMouseEnter={() => setActive(index)} onMouseLeave={() => setActive(current => current === index ? null : current)}>
+              <motion.article key={index} {...revealProps(reduce, (index % visibleCount) * 0.065)} className="group min-w-0 shrink-0 snap-start basis-full sm:basis-[calc((100%-1.25rem)/2)] lg:basis-[calc((100%-3.75rem)/4)]" onMouseEnter={() => setActive(index)} onMouseLeave={() => setActive(current => current === index ? null : current)}>
                 <button type="button" aria-label={`Read review by ${person.name}`} aria-expanded={selected} onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setActive(index); }} onBlur={() => setActive(current => current === index ? null : current)} onClick={() => setActive(index)} className="relative block aspect-[0.95/1] w-full overflow-hidden rounded-xl text-left focus-visible:outline-offset-4">
                   <motion.div initial={false} animate={{ opacity: selected ? 0 : 1 }} transition={{ duration: reduce ? 0 : 0.25 }} className="absolute inset-0">
                     <Image src={portraitImages[index]} alt="" fill sizes="(max-width:640px) 90vw, (max-width:1024px) 45vw, 25vw" className="object-cover transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.04]" />
@@ -763,11 +843,11 @@ function FAQ() {
       <Image src="/images/faq-curve-right.png" alt="" aria-hidden="true" width={394} height={186} className="pointer-events-none absolute right-0 top-0 h-auto w-[24%] max-w-[394px]" />
 
       <div className="relative z-10 mx-auto w-[min(calc(100%-3rem),1276px)]">
-        <Reveal effect="heading" className="text-center">
+        <ScrollHeading className="text-center">
           <p className="mb-2 text-[10px] font-black uppercase tracking-[0.32em] text-[var(--forest)] sm:text-[11px]">FAQs</p>
           <h2 className="display-font text-[34px] leading-[1.05] text-[var(--forest)] sm:text-[48px] lg:text-[54px]">Got Questions? We Have Answers.</h2>
           <p className="mx-auto mt-3 max-w-[760px] text-[12px] leading-5 text-[#5f6963] sm:text-[13px]">Quick answers to common queries about our products, manufacturing, distribution<br className="hidden sm:block" /> and OEM services.</p>
-        </Reveal>
+        </ScrollHeading>
 
         <div className="mt-14 grid gap-5 sm:grid-cols-2">
           {faqItems.map(([question, answer], i) => (
