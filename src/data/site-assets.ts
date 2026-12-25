@@ -5,7 +5,7 @@ export const siteAssets = {
   mission: "/images/panoramic-factory.png",
   about: {
     tapes: "/images/about-tapes-new.png",
-    factory: "/images/about-factory-new.png",
+    factory: "/images/about-factory.png",
     stationery: "/images/about-stationery-new.png",
   },
   products: {
