@@ -232,9 +232,17 @@ function Navbar({ ready }: { ready: boolean }) {
           <motion.div role="dialog" aria-modal="true" aria-label="Navigation" className="fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-[var(--forest-dark)] text-white lg:hidden" initial={{ clipPath: "circle(0% at 92% 5%)" }} animate={{ clipPath: "circle(150% at 92% 5%)" }} exit={{ clipPath: "circle(0% at 92% 5%)" }} transition={{ duration: reduce ? 0 : 0.7, ease: [0.76, 0, 0.24, 1] }}>
             <div className="flex min-h-full flex-col p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-10">
               <div className="flex shrink-0 items-center justify-between"><div onClick={() => setOpen(false)}><Logo /></div><button onClick={() => setOpen(false)} aria-label="Close navigation" className="grid size-12 place-items-center rounded-full bg-white text-black"><X /></button></div>
-              <nav className="my-auto flex flex-col gap-3 py-4">
+              <nav className="my-auto flex flex-col gap-1 py-3 sm:gap-2 sm:py-4">
                 {navItems.map((item, index) => (
-                  <motion.a key={item} href={item === "Home" ? "#home" : item === "Products" ? "#products" : item === "About Us" ? "#about" : "#contact"} onClick={() => setOpen(false)} initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={reduce ? { duration: 0 } : { delay: 0.15 + index * 0.055 }} className="display-font border-b border-white/10 py-3 text-3xl sm:text-4xl">
+                  <motion.a
+                    key={item}
+                    href={item === "Home" ? "#home" : item === "Products" ? "#products" : item === "About Us" ? "#about" : "#contact"}
+                    onClick={() => setOpen(false)}
+                    initial={reduce ? false : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={reduce ? { duration: 0 } : { duration: 0.32, delay: 0.08 + index * 0.04, ease: easeOut }}
+                    className="display-font flex min-h-11 items-center border-b border-white/10 py-2 text-[21px] leading-tight sm:min-h-12 sm:text-2xl"
+                  >
                     {item}
                   </motion.a>
                 ))}
@@ -692,8 +700,11 @@ function Testimonials() {
     <section id="testimonials" className="bg-[#fafafa] py-10 lg:py-12">
       <div className="mx-auto w-[min(calc(100%-3rem),1040px)]">
         <Reveal effect="heading" className="text-center">
-          <p className="mx-auto w-fit rounded-full border border-[#dce7df] bg-[#f2f7f3] px-4 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--forest)]">● Testimonial</p>
-          <h2 className="display-font mt-4 text-balance text-[30px] leading-tight text-[var(--forest-dark)] sm:text-[38px]">Our Happy <span className="text-[var(--forest)]">Clients Say</span></h2>
+          <p className="mx-auto flex w-fit items-center gap-2 rounded-full border border-[#dce7df] bg-[rgba(242,248,243,1)] px-4 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[rgba(0,91,53,1)]">
+            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-[rgba(245,201,40,1)]" />
+            Testimonial
+          </p>
+          <h2 className="display-font mt-4 text-balance text-[30px] leading-tight text-[var(--forest-dark)] sm:text-[38px]">Our Happy <span className="text-[rgba(0,107,60,1)]">Clients Say</span></h2>
         </Reveal>
         <div ref={sliderRef} onScroll={syncSlide} className="hide-scrollbar relative mt-7 flex snap-x snap-mandatory items-start gap-5 overflow-x-auto pb-3">
           {testimonials.map((_, index) => {
@@ -707,10 +718,14 @@ function Testimonials() {
                   </motion.div>
                   <motion.div initial={false} animate={{ opacity: selected ? 1 : 0, y: selected || reduce ? 0 : 12 }} transition={{ duration: reduce ? 0 : 0.3 }} className="absolute inset-0 flex flex-col bg-[linear-gradient(145deg,#006c43,#00482e)] p-5 text-white">
                     <div className="flex items-center gap-2"><span className="text-[14px] text-[#ffd000]">★★★★★</span><span className="text-[10px]">5.0 Rating</span><Image src="/images/client-quote.png" alt="" width={24} height={24} className="ml-auto size-6 object-contain opacity-30" /></div>
-                    <p className="my-auto py-3 text-[13px] leading-5">{person.review}</p>
-                    <div className="flex items-center gap-3 border-l-2 border-[#ffd000] pl-3">
-                      <Image src={portraitImages[index]} alt="" width={32} height={32} className="size-8 rounded-full object-cover" />
-                      <div><strong className="block text-[12px]">{person.name}</strong><span className="text-[10px] text-white/80">{person.role}</span></div>
+                    <p className="hide-scrollbar my-auto min-h-0 overflow-y-auto py-3 text-[13px] leading-5">{person.review}</p>
+                    <div className="flex shrink-0 items-center gap-3">
+                      <Image src={portraitImages[index]} alt="" width={44} height={44} className="size-11 shrink-0 rounded-full object-cover" />
+                      <span aria-hidden="true" className="h-8 w-0.5 shrink-0 rounded-full bg-[#ffd000]" />
+                      <div className="min-w-0">
+                        <strong className="block text-[15px] font-extrabold leading-tight">{person.name}</strong>
+                        <span className="mt-1 block text-xs leading-tight text-white/80">{person.role}</span>
+                      </div>
                     </div>
                   </motion.div>
                 </button>
