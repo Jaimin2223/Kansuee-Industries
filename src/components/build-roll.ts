@@ -142,5 +142,7 @@ export function buildRoll(roll: RollOutline, [width, height]: number[]) {
     geometry,
     centre: new THREE.Vector3(mid[0], -mid[1], roll.z + mid[2]),
     axis: new THREE.Vector3(axis[0], -axis[1], axis[2]).normalize(),
+    radius: face.a,
+    length: Math.hypot(Math.hypot(...dir), length),
   };
 }

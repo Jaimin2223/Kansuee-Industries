@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { animate, AnimatePresence, motion, MotionConfig, useInView, useMotionValue, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
 import {
@@ -16,6 +17,9 @@ import {
 } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
 import { siteAssets } from "@/data/site-assets";
+import type { TapeModel } from "./product-tape-preview";
+
+const ProductTapePreview = dynamic(() => import("./product-tape-preview"), { ssr: false });
 
 const navItems = ["Home", "About Us", "Products", "Industries Served", "Become a Distributor", "Private Labelling", "Gallery", "Contact Us"];
 
@@ -420,13 +424,20 @@ function HoverTilt({ children }: { children: ReactNode }) {
   return <motion.div className="h-full" onPointerMove={move} onPointerLeave={reset} style={reduce ? { transform: "none" } : { transformPerspective: 1100, rotateX, rotateY }}>{children}</motion.div>;
 }
 
-type Product = { title: string; image: string; description: string };
+type Product = { title: string; image: string; description: string; tapeModel?: TapeModel };
 
 function ProductVisual({ product, active }: { product: Product; active: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const nearViewport = useInView(ref, { margin: "160px 0px", once: true });
+  const reduceMotion = useReducedMotion();
+  const [previewVisible, setPreviewVisible] = useState(false);
   return (
-    <>
-      <Image src={product.image} alt={product.title} fill sizes="(max-width:640px) 80vw, 25vw" className={`object-contain transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-translate-y-10 motion-safe:group-hover:rotate-[-10deg] motion-safe:group-hover:scale-125 motion-safe:group-focus-within:-translate-y-10 motion-safe:group-focus-within:rotate-[-10deg] motion-safe:group-focus-within:scale-125 ${active ? "motion-safe:-translate-y-6 motion-safe:rotate-[-8deg] motion-safe:scale-110" : ""}`} />
-    </>
+    <span ref={ref} className="absolute inset-0">
+      <Image src={product.image} alt={product.title} fill sizes="(max-width:640px) 80vw, 25vw" className={`object-contain transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-translate-y-10 motion-safe:group-hover:rotate-[-10deg] motion-safe:group-hover:scale-125 motion-safe:group-focus-within:-translate-y-10 motion-safe:group-focus-within:rotate-[-10deg] motion-safe:group-focus-within:scale-125 ${active ? "motion-safe:-translate-y-6 motion-safe:rotate-[-8deg] motion-safe:scale-110" : ""} ${previewVisible && !reduceMotion ? "opacity-0" : ""}`} />
+      {product.tapeModel && nearViewport && !reduceMotion && (
+        <ProductTapePreview model={product.tapeModel} active={active} onVisibleChange={setPreviewVisible} />
+      )}
+    </span>
   );
 }
 
@@ -436,9 +447,9 @@ function Products() {
   const [touchProduct, setTouchProduct] = useState<string | null>(null);
   const products: Product[] = division === "hardware"
     ? [
-      { title: "BOPP Packaging Tape", image: "/images/product-bopp-transparent.png", description: "Strong, durable and reliable tapes for packaging and sealing needs." },
-      { title: "Masking & Insulation Tapes", image: "/images/product-masking-new.png", description: "Versatile, high-performance tapes for industrial and general applications." },
-      { title: "Stationery Products", image: "/images/product-third-new.png", description: "Everyday stationery essentials for offices, schools and institutions." },
+      { title: "BOPP Packaging Tape", image: "/images/product-bopp-transparent.png", description: "Strong, durable and reliable tapes for packaging and sealing needs.", tapeModel: "packing" },
+      { title: "Masking & Insulation Tapes", image: "/images/product-masking-new.png", description: "Versatile, high-performance tapes for industrial and general applications.", tapeModel: "masking" },
+      { title: "Stationery Products", image: "/images/product-third-new.png", description: "Everyday stationery essentials for offices, schools and institutions.", tapeModel: "blue" },
     ]
     : [
       // { title: "Stationery Products", image: "/images/product-notebooks-transparent.png", description: "Everyday stationery essentials for offices, schools and institutions." },
@@ -466,13 +477,13 @@ function Products() {
           {products.map((product, i) => (
             <Reveal key={product.title} effect="card" delay={i * 0.07} className="relative hover:z-20 focus-within:z-20">
               <HoverTilt>
-              <article className="group relative flex h-full min-h-[340px] flex-col items-center rounded-[14px] border border-[#e3e9e4] bg-white px-5 pb-5 pt-7 shadow-[0_6px_20px_rgba(0,60,40,.07)] transition-[background-color,box-shadow] duration-500 hover:z-10 hover:bg-[rgba(187,215,1,1)] hover:shadow-[0_14px_32px_rgba(0,60,40,.14)] focus-within:z-10 focus-within:bg-[rgba(187,215,1,1)]">
+              <article className={`group relative flex h-full min-h-[340px] flex-col items-center rounded-[14px] border border-[#e3e9e4] px-5 pb-5 pt-7 shadow-[0_6px_20px_rgba(0,60,40,.07)] transition-[background-color,box-shadow] duration-500 hover:z-10 hover:bg-[#bbd701] hover:shadow-[0_14px_32px_rgba(0,60,40,.14)] focus-within:z-10 focus-within:bg-[#bbd701] ${touchProduct === product.title ? "bg-[#bbd701]" : "bg-white"}`}>
                 <span aria-hidden="true" className="pointer-events-none absolute inset-x-4 top-0 h-px origin-center scale-x-0 bg-gradient-to-r from-transparent via-white to-transparent transition-transform duration-500 group-hover:scale-x-100 group-focus-within:scale-x-100" />
                 <button type="button" aria-label={`Preview ${product.title}`} aria-pressed={touchProduct === product.title} onClick={() => setTouchProduct(current => current === product.title ? null : product.title)} className="relative mb-4 h-[170px] w-full [@media(hover:hover)]:pointer-events-none">
                   <ProductVisual product={product} active={touchProduct === product.title} />
                 </button>
                 <h3 style={{ fontFamily: "var(--font-manrope), sans-serif" }} className="text-[19px] font-extrabold text-[var(--forest)]">{product.title}</h3>
-                <div className="grid w-full grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-500 group-hover:grid-rows-[1fr] group-hover:opacity-100 group-focus-within:grid-rows-[1fr] group-focus-within:opacity-100 [@media(hover:none)]:grid-rows-[1fr] [@media(hover:none)]:opacity-100">
+                <div className={`grid w-full transition-[grid-template-rows,opacity] duration-500 group-hover:grid-rows-[1fr] group-hover:opacity-100 group-focus-within:grid-rows-[1fr] group-focus-within:opacity-100 [@media(hover:none)]:grid-rows-[1fr] [@media(hover:none)]:opacity-100 ${touchProduct === product.title ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
                   <div className="overflow-hidden">
                     <p className="mt-2 text-[13px] leading-5 text-[#425149]">{product.description}</p>
                     <a href="#contact" className="mt-3 inline-flex w-fit items-center gap-2 rounded-full bg-[var(--forest)] px-4 py-2 text-[12px] font-bold text-white transition hover:bg-[var(--forest-dark)]">Explore Products <ArrowRight size={14} /></a>
