@@ -11,7 +11,10 @@ import {
   Maximize2,
   Menu,
   Phone,
+  Quote,
   Search,
+  Truck,
+  Users,
   X,
 } from "lucide-react";
 import gsap from "gsap";
@@ -46,10 +49,34 @@ function formatCounterValue(value: string, amount: number) {
   return `${formattedAmount}${suffix}`;
 }
 
-function AnimatedCounter({ value, progress }: { value: string; progress: MotionValue<number> }) {
+// Counts from zero to its value, once, when the number itself scrolls into view.
+function AnimatedCounter({ value, delay = 0 }: { value: string; delay?: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const ready = useContext(PageReady);
+  const reduce = useReducedMotion();
+  const inView = useInView(ref, { once: true, amount: 0.6 });
   const target = Number(value.replace(/\D/g, ""));
-  const display = useTransform(progress, (fraction) => formatCounterValue(value, target * fraction));
-  return <motion.span aria-label={value}>{display}</motion.span>;
+  const count = useMotionValue(0);
+  const display = useTransform(count, (amount) => formatCounterValue(value, amount));
+
+  useEffect(() => {
+    if (!ready || !inView) return;
+    if (reduce) {
+      count.jump(target);
+      return;
+    }
+    const controls = animate(count, target, { duration: 1.8, delay, ease: easeOut });
+    return () => controls.stop();
+  }, [ready, inView, reduce, target, delay, count]);
+
+  // The hidden final value reserves the width, so nothing shifts while counting.
+  return (
+    <span ref={ref} className="inline-grid tabular-nums">
+      <span className="sr-only">{value}</span>
+      <span aria-hidden="true" className="invisible [grid-area:1/1]">{value}</span>
+      <motion.span aria-hidden="true" className="text-center [grid-area:1/1]">{display}</motion.span>
+    </span>
+  );
 }
 
 const footerQuickLinks = [
@@ -106,12 +133,23 @@ const footerSocials = [
 
 const motionQuery = "(prefers-reduced-motion: reduce)";
 const ReducedMotion = createContext(false);
+const PageReady = createContext(false); // True once the loader has left the screen.
 const useReducedMotion = () => useContext(ReducedMotion);
 const prefersReducedMotion = () => window.matchMedia(motionQuery).matches;
 const serverMotionPreference = () => false;
 
 function subscribeToMotionPreference(update: () => void) {
   const query = window.matchMedia(motionQuery);
+  query.addEventListener("change", update);
+  return () => query.removeEventListener("change", update);
+}
+
+const twoColumnQuery = "(min-width: 768px)";
+const hasTwoColumns = () => window.matchMedia(twoColumnQuery).matches;
+const serverTwoColumns = () => true;
+
+function subscribeToTwoColumns(update: () => void) {
+  const query = window.matchMedia(twoColumnQuery);
   query.addEventListener("change", update);
   return () => query.removeEventListener("change", update);
 }
@@ -169,10 +207,10 @@ function SectionTitle({ text, accent, className = "" }: { text: string; accent?:
 }
 
 // A compact heading whose words rise out of their own line, once.
-function RisingTitle({ text, accent, className = "" }: { text: string; accent: string; className?: string }) {
+function RisingTitle({ text, accent, className = "" }: { text: string; accent?: string; className?: string }) {
   const reduce = useReducedMotion();
   const plain = text.split(" ").length;
-  const words = [...text.split(" "), ...accent.split(" ")];
+  const words = [...text.split(" "), ...(accent ? accent.split(" ") : [])];
   return (
     <motion.h2 initial="hidden" animate={reduce ? "shown" : undefined} whileInView="shown" viewport={viewport} className={`rising-title ${className}`}>
       {words.map((word, i) => (
@@ -537,23 +575,13 @@ function About() {
 
 function Stats() {
   const sectionRef = useRef<HTMLElement>(null);
-  const inView = useInView(sectionRef, { once: true, amount: 0.25 });
+  const gridRef = useRef<HTMLDivElement>(null);
+  const inView = useInView(gridRef, { once: true, amount: 0.2 });
   const reduceMotion = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start end", "end start"] });
   const photoY = useTransform(scrollYProgress, [0, 0.42, 0.58, 1], ["-4%", "0%", "0%", "4%"]);
   const photoScale = useTransform(scrollYProgress, [0, 0.42, 0.58, 1], [1.1, 1, 1, 1.1]);
   const clipPath = useBandReveal(sectionRef);
-  const progress = useMotionValue(0);
-
-  useEffect(() => {
-    if (reduceMotion) {
-      progress.jump(1);
-      return;
-    }
-    if (!inView || progress.get() === 1) return;
-    const controls = animate(progress, 1, { duration: 2.2, ease: [0.16, 1, 0.3, 1] });
-    return () => controls.stop();
-  }, [inView, reduceMotion, progress]);
 
   return (
     <motion.section ref={sectionRef} aria-label="Kansuee at a glance" style={{ clipPath }} className="relative isolate overflow-hidden bg-[#00462d] py-14 sm:py-20 lg:py-24">
@@ -566,12 +594,12 @@ function Stats() {
         <SectionTitle className="mx-auto max-w-[16em] text-white!" text="The Scale Behind Every Order." />
         <Reveal delay={0.1}><p className="section-text mx-auto mt-5 max-w-[42rem] text-white/85!">Years of manufacturing experience, a broad product range and an established distribution network stand behind everything we supply. Together they help us support businesses of different sizes, across many industries, with the same care.</p></Reveal>
       </div>
-      <div className="mx-auto grid w-[min(calc(100%-2rem),1520px)] grid-cols-2 gap-x-4 gap-y-11 md:grid-cols-3 lg:grid-cols-6 lg:gap-x-0 lg:gap-y-0">
+      <div ref={gridRef} className="mx-auto grid w-[min(calc(100%-2rem),1520px)] grid-cols-2 gap-x-4 gap-y-11 md:grid-cols-3 lg:grid-cols-6 lg:gap-x-0 lg:gap-y-0">
         {stats.map(([value, label], i) => (
           <div key={label} className="relative min-w-0 px-2 text-center lg:px-4 xl:px-6 lg:after:absolute lg:after:right-0 lg:after:top-5 lg:after:h-[76%] lg:after:w-px lg:after:bg-white/20 lg:last:after:hidden">
             <motion.div initial={false} animate={inView || reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 32 }} transition={{ duration: reduceMotion ? 0 : 0.8, ease: easeOut, delay: reduceMotion ? 0 : i * 0.08 }}>
               <Image src={i === 5 ? "/images/stats-globe-new.png" : `/images/stats-icon-${i + 3}.png`} alt="" width={34} height={34} className="mx-auto mb-4 size-[34px] object-contain" />
-              <div className="whitespace-nowrap text-[clamp(1.5rem,6.4vw,2.25rem)] font-extrabold leading-tight tracking-tight text-white tabular-nums lg:text-[clamp(1.375rem,2.5vw,2.5rem)]"><AnimatedCounter value={value} progress={progress} /></div>
+              <div className="whitespace-nowrap text-[clamp(1.5rem,6.4vw,2.25rem)] font-extrabold leading-tight tracking-tight text-white tabular-nums lg:text-[clamp(1.375rem,2.5vw,2.5rem)]"><AnimatedCounter value={value} delay={i * 0.1} /></div>
               <span aria-hidden="true" className="mx-auto mt-3.5 block h-[3px] w-7 rounded-full bg-[var(--gold)]" />
               <div className="mx-auto mt-3.5 max-w-[11rem] text-balance text-[13px] font-semibold leading-[1.45] text-white/90">{label}</div>
             </motion.div>
@@ -787,90 +815,99 @@ function Reach() {
   );
 }
 
+const testimonials = [
+  { name: "Rajesh Kulkarni", role: "Managing Partner, Western Pack Distributors", review: "Consistent adhesive strength and reliable dispatch schedules have made Kansuee our primary BOPP packaging tape supplier across western India." },
+  { name: "Anita Mehta", role: "Procurement Head, Apex Office Supplies", review: "Kansuee consistently delivers dependable quality across masking and stationery products. Their responsive team makes repeat ordering simple and reliable." },
+  { name: "Sanjay Patel", role: "Operations Director, Prime Industrial Solutions", review: "The product consistency, professional packaging and dependable lead times give us confidence when planning demanding industrial requirements." },
+  { name: "Nisha Shah", role: "Director, Metro Trade Corporation", review: "From product guidance to after-sales support, Kansuee has been a dependable partner. Their team understands our specifications and responds quickly." },
+  { name: "Vikram Desai", role: "Founder, National Packaging Network", review: "Reliable supply, strong adhesive performance and transparent communication have made Kansuee an important long-term partner for our distribution network." },
+];
+
 function Testimonials() {
-  const portraitImages = ["/images/client-portrait-1.png", "/images/client-portrait-2.png", "/images/sanjay-studio.png", "/images/client-portrait-3.png", "/images/vikram-studio.png"];
-  const testimonials = [
-    { name: "Rajesh Kulkarni", role: "Managing Partner, Western Pack Distributors", review: "Consistent adhesive strength and reliable dispatch schedules have made Kansuee our primary BOPP packaging tape supplier across western India." },
-    { name: "Anita Mehta", role: "Procurement Head, Apex Office Supplies", review: "Kansuee consistently delivers dependable quality across masking and stationery products. Their responsive team makes repeat ordering simple and reliable." },
-    { name: "Sanjay Patel", role: "Operations Director, Prime Industrial Solutions", review: "The product consistency, professional packaging and dependable lead times give us confidence when planning demanding industrial requirements." },
-    { name: "Nisha Shah", role: "Director, Metro Trade Corporation", review: "From product guidance to after-sales support, Kansuee has been a dependable partner. Their team understands our specifications and responds quickly." },
-    { name: "Vikram Desai", role: "Founder, National Packaging Network", review: "Reliable supply, strong adhesive performance and transparent communication have made Kansuee an important long-term partner for our distribution network." },
-  ];
-  const [page, setPage] = useState(0);
-  const sliderRef = useRef<HTMLDivElement>(null);
-  const [visibleCount, setVisibleCount] = useState(1);
+  const [active, setActive] = useState(0);
   const reduce = useReducedMotion();
-  useEffect(() => {
-    const update = () => setVisibleCount(window.innerWidth >= 1024 ? 3 : window.innerWidth >= 640 ? 2 : 1);
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
-  const pageCount = testimonials.length - visibleCount + 1;
-
-  function goToSlide(index: number) {
-    const slider = sliderRef.current;
-    const card = slider?.children[index] as HTMLElement | undefined;
-    if (!slider || !card) return;
-    slider.scrollTo({ left: card.offsetLeft, behavior: reduce ? "instant" : "smooth" });
-  }
-
-  function syncSlide() {
-    const slider = sliderRef.current;
-    if (!slider) return;
-    const cards = Array.from(slider.children) as HTMLElement[];
-    const nearest = cards.slice(0, pageCount).reduce((best, card, i) => Math.abs(card.offsetLeft - slider.scrollLeft) < Math.abs(cards[best].offsetLeft - slider.scrollLeft) ? i : best, 0);
-    setPage(nearest);
-  }
-
-  function changePage(direction: number) {
-    const slider = sliderRef.current;
-    if (!slider) return;
-    const maxScroll = slider.scrollWidth - slider.clientWidth;
-    if (direction > 0 && slider.scrollLeft >= maxScroll - 2) goToSlide(0);
-    else if (direction < 0 && slider.scrollLeft <= 2) slider.scrollTo({ left: maxScroll, behavior: reduce ? "instant" : "smooth" });
-    else goToSlide(Math.max(0, Math.min(pageCount - 1, page + direction)));
-  }
+  const move = (step: number) => setActive((current) => (current + step + testimonials.length) % testimonials.length);
 
   return (
-    <section id="testimonials" className="section-space bg-[var(--mist)]">
-      <div className={shellNarrow}>
+    <section id="testimonials" className="section-space overflow-clip bg-white">
+      <div className="mx-auto w-[min(calc(100%-3rem),1320px)] lg:w-[min(calc(100%-6rem),1320px)]">
         <div className="text-center">
-          <Kicker centered>Testimonial</Kicker>
-          <SectionTitle text="Our Happy" accent="Clients Say" />
-          <Reveal delay={0.1}><p className="section-text mx-auto mt-5 max-w-[42rem]">Distributors, procurement teams and business owners describe what it is like to work with Kansuee. They talk about the things that matter after an order is placed: product consistency, careful packaging, dependable lead times and a team that responds.</p></Reveal>
+          <Reveal><p className="text-xs font-extrabold uppercase tracking-[0.12em] text-[var(--forest)]">Client Testimonials</p></Reveal>
+          <RisingTitle className="testimonial-title" text="Trusted by Clients, Proven by Results" />
+          <Reveal delay={0.1}><p className="section-text mx-auto mt-4 max-w-[36rem]">Hear from our valued customers who rely on Kansuee for quality, consistency and service.</p></Reveal>
         </div>
-        <div ref={sliderRef} onScroll={syncSlide} className="hide-scrollbar relative mt-12 flex snap-x snap-mandatory gap-6 overflow-x-auto pb-3">
-          {testimonials.map((person, index) => {
-            const delay = (index % visibleCount) * 0.1;
-            return (
-              <motion.article key={person.name} {...revealProps(reduce, delay)} className="group flex min-w-0 shrink-0 snap-start basis-full flex-col overflow-hidden rounded-2xl border border-[#dfe8e2] bg-white sm:basis-[calc((100%-1.5rem)/2)] lg:basis-[calc((100%-3rem)/3)]">
-                {/* The frame is observed, since a fully clipped photo never counts as in view. */}
-                <motion.div initial="hidden" animate={reduce ? "shown" : undefined} whileInView="shown" viewport={viewport} className="relative aspect-[5/4] overflow-hidden bg-[#e6ede8]">
-                  <motion.div
-                    className="absolute inset-0"
-                    variants={{ hidden: { scale: 1.18, clipPath: "inset(0% 0% 100% 0%)" }, shown: { scale: 1, clipPath: "inset(0% 0% 0% 0%)" } }}
-                    transition={reduce ? { duration: 0 } : { duration: 1.1, ease: easeOut, delay: delay + 0.1 }}
+
+        <div className="tm-grid">
+          <Reveal className="tm-rail">
+            {testimonials.map((person, i) => (
+              <button key={person.name} type="button" onClick={() => setActive(i)} aria-label={`Read review by ${person.name}`} aria-pressed={active === i} className="tm-avatar">
+                <Image src={`/images/testimonial-${i + 1}.png`} alt="" width={160} height={160} className="h-full w-full rounded-full object-cover" />
+              </button>
+            ))}
+          </Reveal>
+
+          <Reveal delay={0.08} className="tm-review">
+            <motion.div
+              className="tm-card flex h-full touch-pan-y flex-col p-5 sm:p-7"
+              onPanEnd={(event, info) => {
+                if ((event as globalThis.PointerEvent).pointerType !== "touch") return;
+                if (Math.abs(info.offset.x) > 45 && Math.abs(info.offset.x) > Math.abs(info.offset.y)) move(info.offset.x < 0 ? 1 : -1);
+              }}
+            >
+              <span role="img" aria-label="Rated 5 out of 5 stars" className="text-lg leading-none tracking-[0.4em] text-[#f3b800]">★★★★★</span>
+              <Quote aria-hidden="true" size={26} className="mt-4 rotate-180 fill-current text-[#cfe0d6]" strokeWidth={0} />
+              {/* Every review shares one grid cell, so the card keeps the height of the longest. */}
+              <div className="mt-3 grid flex-1">
+                {testimonials.map((person, i) => (
+                  <motion.figure
+                    key={person.name}
+                    aria-hidden={active !== i}
+                    initial={false}
+                    animate={{ opacity: active === i ? 1 : 0, x: active === i || reduce ? 0 : i < active ? -36 : 36 }}
+                    transition={{ duration: reduce ? 0 : active === i ? 0.5 : 0.25, ease: easeOut, delay: active === i && !reduce ? 0.12 : 0 }}
+                    className={`flex flex-col [grid-area:1/1] ${active === i ? "" : "pointer-events-none"}`}
                   >
-                    <Image src={portraitImages[index]} alt="" fill sizes="(max-width:640px) 90vw, (max-width:1024px) 45vw, 33vw" className="object-cover object-[50%_20%] transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.04]" />
-                  </motion.div>
-                </motion.div>
-                <div className="flex flex-1 flex-col p-6 xl:p-8">
-                  <div className="flex items-center gap-2.5"><span aria-hidden="true" className="text-[15px] tracking-[0.08em] text-[#d9a400]">★★★★★</span><span className="text-[13px] font-semibold text-[#59615c]">5.0 Rating</span></div>
-                  <p className="mt-4 text-[15px] leading-[1.7] text-[#33413a]">{person.review}</p>
-                  <div className="mt-auto pt-6">
-                    <h3 className="text-base font-bold text-[var(--forest)]" style={{ fontFamily: "var(--font-manrope), sans-serif" }}>{person.name}</h3>
-                    <p className="mt-1 text-[13px] leading-snug text-[#59615c]">{person.role}</p>
-                  </div>
-                </div>
-              </motion.article>
-            );
-          })}
-        </div>
-        <div className="mt-8 flex items-center justify-center gap-5">
-          <button type="button" aria-label="Previous testimonials" onClick={() => changePage(-1)} className="grid size-11 place-items-center rounded-full bg-white text-[var(--forest)] transition hover:bg-[var(--forest)] hover:text-white"><ArrowRight className="rotate-180" size={16} /></button>
-          <div className="flex gap-2">{testimonials.slice(0, pageCount).map((person, i) => <button key={person.name} type="button" aria-label={`Show testimonials starting at ${person.name}`} aria-current={page === i ? "true" : undefined} onClick={() => goToSlide(i)} className={`size-2 rounded-full ${page === i ? "bg-[var(--forest)]" : "bg-[#cbd9d0]"}`} />)}</div>
-          <button type="button" aria-label="Next testimonials" onClick={() => changePage(1)} className="grid size-11 place-items-center rounded-full bg-white text-[var(--forest)] transition hover:bg-[var(--forest)] hover:text-white"><ArrowRight size={16} /></button>
+                    <blockquote className="text-[15px] leading-[1.7] text-[var(--forest)] sm:text-base sm:leading-[1.7]">{person.review}</blockquote>
+                    <figcaption className="mt-auto pt-5">
+                      <div className="border-t border-[#dfe6e2] pt-4">
+                        <div className="border-l-[3px] border-[var(--gold)] pl-4">
+                          <strong className="block text-base font-bold leading-snug text-[var(--forest)]">{person.name}</strong>
+                          <span className="mt-0.5 block text-[13px] leading-snug text-[#59615c]">{person.role}</span>
+                        </div>
+                      </div>
+                    </figcaption>
+                  </motion.figure>
+                ))}
+              </div>
+              <p className="sr-only" aria-live="polite">Review by {testimonials[active].name}</p>
+            </motion.div>
+          </Reveal>
+
+          <Reveal delay={0.16} className="tm-middle">
+            <div className="group relative min-h-[190px] overflow-hidden rounded-2xl bg-[#0d3b26]">
+              <Image src="/images/tapes-showcase.png" alt="Kansuee BOPP, masking, aluminium foil and electrical tapes" fill sizes="(max-width:767px) 100vw, (max-width:1023px) 50vw, 32vw" className="scale-[1.06] object-cover transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.12]" />
+            </div>
+            <div className="tm-stats">
+              <div>
+                <Truck aria-hidden="true" className="mx-auto text-[var(--forest)]" size={24} strokeWidth={1.8} />
+                <strong><AnimatedCounter value="98%" /></strong>
+                <span>On-Time Delivery Rate</span>
+              </div>
+              <div>
+                <Users aria-hidden="true" className="mx-auto text-[var(--forest)]" size={24} strokeWidth={1.8} />
+                <strong><AnimatedCounter value="5,000+" delay={0.1} /></strong>
+                <span>Customers Served</span>
+              </div>
+            </div>
+          </Reveal>
+
+          <Reveal delay={0.24} className="tm-help">
+            <Image src="/images/chat-support.png" alt="" width={48} height={48} className="size-11 object-contain" />
+            <h3 style={{ fontFamily: "var(--font-manrope), sans-serif" }} className="mt-5 text-[21px] font-extrabold leading-[1.25]">Need Help Choosing the Right Product?</h3>
+            <p className="mb-7 mt-3 max-w-[24rem] text-sm leading-[1.65] text-white/85">Our team is always ready with expert guidance, product details and after-sales support.</p>
+            <a href="#contact" className="btn btn-small tm-help-link">Contact Support <ArrowRight size={15} aria-hidden="true" /></a>
+            <span aria-hidden="true" className="tm-ring" />
+          </Reveal>
         </div>
       </div>
     </section>
@@ -879,7 +916,9 @@ function Testimonials() {
 
 function FAQ() {
   const reduceMotion = useReducedMotion();
-  const [collapsed, setCollapsed] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [collapsed, setCollapsed] = useState<number[]>([2, 3, 4, 5]);
+  const twoColumns = useSyncExternalStore(subscribeToTwoColumns, hasTwoColumns, serverTwoColumns);
+  const columns = twoColumns ? [[0, 2, 4], [1, 3, 5]] : [[0, 1, 2, 3, 4, 5]];
   const faqItems = [
     ["What products does Kansuee Industries manufacture?", "We manufacture BOPP packaging tapes, masking tapes, electrical insulation tapes, surface protection films and stationery products."],
     ["Do you provide private labelling and OEM manufacturing?", "Yes, we provide private labelling and OEM manufacturing solutions for business requirements."],
@@ -894,55 +933,58 @@ function FAQ() {
       <Image src="/images/faq-curve-left.png" alt="" aria-hidden="true" width={394} height={186} className="pointer-events-none absolute left-0 top-0 h-auto w-[24%] max-w-[394px]" />
       <Image src="/images/faq-curve-right.png" alt="" aria-hidden="true" width={394} height={186} className="pointer-events-none absolute right-0 top-0 h-auto w-[24%] max-w-[394px]" />
 
-      <div className={`relative z-10 grid gap-x-16 gap-y-7 lg:grid-cols-[minmax(0,0.62fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] ${shellNarrow}`}>
-        <div>
-          <Kicker>FAQs</Kicker>
+      <div className="relative z-10 mx-auto w-[min(calc(100%-3rem),1276px)] lg:w-[min(86%,1276px)]">
+        <div className="text-center">
+          <Reveal><p className="text-xs font-extrabold uppercase tracking-[0.32em] text-[var(--forest)]">FAQs</p></Reveal>
           <RisingTitle className="faq-title" text="Got Questions?" accent="We Have Answers." />
-          <Reveal delay={0.1}><p className="mt-3.5 max-w-[26rem] text-[15px] leading-[1.6] text-[#4d5a53]">Quick answers to common queries about our products, manufacturing, distribution and OEM services.</p></Reveal>
+          <Reveal delay={0.1}><p className="mx-auto mt-3 max-w-[32rem] text-sm leading-[1.6] text-[#5f6963]">Quick answers to common queries about our products, manufacturing, distribution and OEM services.</p></Reveal>
         </div>
 
-        <Reveal className="faq-list lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          {faqItems.map(([question, answer], i) => {
-            const open = !collapsed.includes(i);
-            return (
-              <motion.div
-                key={question}
-                className="faq-item"
-                initial={{ opacity: 0 }}
-                animate={reduceMotion ? { opacity: 1 } : undefined}
-                whileInView={{ opacity: 1 }}
-                viewport={viewport}
-                transition={{ duration: reduceMotion ? 0 : 0.5, delay: reduceMotion ? 0 : 0.15 + i * 0.06 }}
-              >
-                <h3>
-                  <button type="button" id={`faq-question-${i}`} className="faq-question" aria-expanded={open} aria-controls={`faq-answer-${i}`} onClick={() => setCollapsed(current => current.includes(i) ? current.filter(n => n !== i) : [...current, i])}>
-                    {question}
-                    <span aria-hidden="true" className="faq-toggle" />
-                  </button>
-                </h3>
-                <motion.div
-                  id={`faq-answer-${i}`}
-                  role="region"
-                  aria-labelledby={`faq-question-${i}`}
-                  aria-hidden={!open}
-                  initial={false}
-                  animate={{ height: open ? "auto" : 0, opacity: open ? 1 : 0 }}
-                  transition={{ duration: reduceMotion ? 0 : 0.38, ease: easeOut }}
-                  className="overflow-hidden"
-                >
-                  <p className="max-w-[40rem] pb-4 pr-10 text-sm leading-[1.6] text-[#4d5a53]">{answer}</p>
-                </motion.div>
-              </motion.div>
-            );
-          })}
-          <Image src="/images/faq-card-corner.png" alt="" aria-hidden="true" width={102} height={35} className="pointer-events-none absolute bottom-0 right-0 h-auto w-[68px]" />
-        </Reveal>
+        {/* Two independent columns: opening an answer never moves the other side.
+            Phones get one column, so reading and keyboard order both run 1 to 6. */}
+        <div className="faq-columns">
+          {columns.map((items, column) => (
+            <div key={column} className="faq-column">
+              {items.map((i) => {
+                const [question, answer] = faqItems[i];
+                const open = !collapsed.includes(i);
+                return (
+                  <Reveal key={question} delay={column * 0.07}>
+                    <div className="faq-card" data-open={open}>
+                      <h3>
+                        <button type="button" id={`faq-question-${i}`} className="faq-question" aria-expanded={open} aria-controls={`faq-answer-${i}`} onClick={() => setCollapsed(current => current.includes(i) ? current.filter(n => n !== i) : [...current, i])}>
+                          {question}
+                          <span aria-hidden="true" className="faq-toggle" />
+                        </button>
+                      </h3>
+                      <motion.div
+                        id={`faq-answer-${i}`}
+                        role="region"
+                        aria-labelledby={`faq-question-${i}`}
+                        aria-hidden={!open}
+                        initial={false}
+                        animate={{ height: open ? "auto" : 0, opacity: open ? 1 : 0 }}
+                        transition={{ duration: reduceMotion ? 0 : 0.38, ease: easeOut }}
+                        className="overflow-hidden"
+                      >
+                        <p className="pr-12 pt-2 text-sm leading-[1.6] text-[#5f6963]">{answer}</p>
+                      </motion.div>
+                      <Image src="/images/faq-card-corner.png" alt="" aria-hidden="true" width={102} height={35} className="pointer-events-none absolute bottom-0 right-0 h-auto w-[68px]" />
+                    </div>
+                  </Reveal>
+                );
+              })}
+            </div>
+          ))}
+        </div>
 
-        <Reveal delay={0.15} className="self-start">
-          <div className="rounded-2xl bg-[var(--forest)] p-6 text-white">
-            <p className="display-font text-[22px] leading-tight">Still have a <span className="text-[#f7c400]">question?</span></p>
-            <p className="mt-2 max-w-[24rem] text-sm leading-[1.6] text-white/85">Our team is here to help you with product, partnership, or OEM enquiries.</p>
-            <a href="#contact" className="btn btn-gold btn-small mt-4">Contact Us <ArrowRight size={15} aria-hidden="true" /></a>
+        <Reveal delay={0.08}>
+          <div className="faq-cta">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-6">
+              <p className="border-l-[3px] border-[var(--gold)] pl-3.5 text-lg font-extrabold leading-tight lg:whitespace-nowrap">Still have <span className="text-[#f7c400]">a question?</span></p>
+              <p className="text-sm leading-[1.55] text-white/85 lg:border-l lg:border-white/20 lg:pl-6">Our team is here to help you with product, partnership, or OEM enquiries.</p>
+            </div>
+            <a href="#contact" className="btn btn-gold btn-small shrink-0">Contact Us <ArrowRight size={16} aria-hidden="true" /></a>
           </div>
         </Reveal>
       </div>
@@ -1031,6 +1073,7 @@ export function HomePage() {
   const reduceMotion = useSyncExternalStore(subscribeToMotionPreference, prefersReducedMotion, serverMotionPreference);
   return (
     <ReducedMotion.Provider value={reduceMotion}>
+      <PageReady.Provider value={ready}>
       <MotionConfig reducedMotion="user" skipAnimations={reduceMotion}>
         <main>
           <motion.div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px] origin-left bg-[rgba(187,215,1,1)]" style={{ scaleX: reduceMotion ? scrollYProgress : scrollProgress }} />
@@ -1048,6 +1091,7 @@ export function HomePage() {
           <div><Footer /></div>
         </main>
       </MotionConfig>
+      </PageReady.Provider>
     </ReducedMotion.Provider>
   );
 }
