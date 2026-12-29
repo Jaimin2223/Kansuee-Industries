@@ -433,10 +433,6 @@ a:focus-visible {
 }
 
 /* About and FAQ */
-.about-space {
-  padding-block: clamp(3.5rem, 2.5rem + 3.5vw, 6.5rem);
-}
-
 .faq-space {
   padding-block: clamp(3.5rem, 2.75rem + 2.25vw, 5.5rem);
 }
@@ -449,9 +445,141 @@ a:focus-visible {
   text-wrap: balance;
 }
 
+/* About. --a is one unit of the design, which is 1912 units wide. */
+.about {
+  container-type: inline-size;
+  overflow: clip;
+}
+
+.about-grid {
+  --a: min(100cqw / 1912, 0.9px);
+  display: grid;
+  padding-block: calc(108 * var(--a));
+  width: calc(1691 * var(--a));
+  margin-inline: auto;
+  grid-template: "kicker title title" auto "left main right" auto "left main copy" 1fr / 404fr 809fr 404fr;
+  column-gap: calc(37 * var(--a));
+}
+
+.about-kicker {
+  grid-area: kicker;
+  padding-top: calc(12 * var(--a));
+  color: var(--forest);
+  font-size: max(12px, 20 * var(--a));
+  font-weight: 700;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
 .about-title {
-  max-width: 17em;
-  font-size: clamp(1.875rem, 1.3rem + 2.1vw, 3.375rem);
+  grid-area: title;
+  margin: 0 calc(-20 * var(--a)) calc(40 * var(--a)) calc(4 * var(--a));
+  font-size: calc(58 * var(--a));
+  letter-spacing: -0.0245em;
+  line-height: 1.12;
+  text-wrap: wrap;
+}
+
+.about-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  align-self: start;
+  border-radius: calc(14 * var(--a));
+}
+
+.about-photo-left {
+  aspect-ratio: 404 / 601;
+  grid-area: left;
+}
+
+.about-photo-main {
+  aspect-ratio: 809 / 594;
+  grid-area: main;
+}
+
+.about-photo-right {
+  aspect-ratio: 404 / 303;
+  grid-area: right;
+}
+
+.about-copy {
+  grid-area: copy;
+  padding-top: calc(31 * var(--a));
+  color: #4d5a53;
+  font-size: max(12.5px, 18.5 * var(--a));
+  line-height: 1.65;
+}
+
+.about-rule {
+  display: block;
+  width: calc(46 * var(--a));
+  height: max(3px, 5 * var(--a));
+  margin-bottom: calc(17 * var(--a));
+  background: var(--gold);
+  transform-origin: left;
+}
+
+/* Tablet: the same pieces in two rows, tapes beside the machine, then stationery beside the copy. */
+@media (max-width: 1023px) {
+  .about-grid {
+    --a: 0.8px;
+    width: calc(100% - 3rem);
+    padding-block: 4.5rem;
+    grid-template: "kicker kicker kicker" auto "title title title" auto "left main main" auto "right copy copy" auto / 1fr 1fr 1fr;
+    gap: 1.25rem;
+  }
+
+  .about-kicker {
+    padding-top: 0;
+    font-size: 0.8125rem;
+  }
+
+  .about-title {
+    margin: -0.5rem 0 0.75rem;
+    font-size: clamp(1.75rem, 0.95rem + 3.6vw, 2.75rem);
+    text-wrap: balance;
+  }
+
+  .about-photo {
+    border-radius: 0.75rem;
+  }
+
+  /* Both photos of the first row share one height here. */
+  .about-photo-left {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  .about-copy {
+    align-self: center;
+    padding: 0 0 0 0.5rem;
+    font-size: 0.9375rem;
+  }
+
+  .about-rule {
+    width: 2.25rem;
+    margin-bottom: 1rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .about-grid {
+    padding-block: 3.75rem;
+    grid-template: "kicker kicker" auto "title title" auto "main main" auto "left right" auto "copy copy" auto / 1fr 1fr;
+    gap: 0.875rem;
+  }
+
+  .about-photo-left,
+  .about-photo-right {
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .about-copy {
+    padding: 0.75rem 0 0;
+  }
 }
 
 .faq-title {

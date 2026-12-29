@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { Poppins } from "next/font/google";
 import Image from "next/image";
 import { animate, AnimatePresence, motion, useInView, useMotionTemplate, useMotionValue, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
 import {
@@ -20,6 +21,7 @@ import type { TapeModel } from "./product-tape-preview";
 import { useScrollScene } from "./scroll-scene";
 import { easeOut, PageReady, Reveal, RisingTitle, shell, SiteShell, useReducedMotion, viewport } from "./site-shell";
 
+const poppins = Poppins({ subsets: ["latin"], weight: ["400"], display: "swap" });
 const ProductTapePreview = dynamic(() => import("./product-tape-preview"), { ssr: false });
 
 const stats = [
@@ -237,7 +239,7 @@ function Hero({ ready }: { ready: boolean }) {
 const galleryWipes = ["inset(0% 0% 100% 0%)", "inset(0% 100% 0% 0%)", "inset(100% 0% 0% 0%)"];
 
 function GalleryImage({ image, slot, sizes, className, onSelect }: {
-  image: { src: string; alt: string };
+  image: { src: string; alt: string; position?: string };
   slot: number;
   sizes: string;
   className: string;
@@ -246,7 +248,7 @@ function GalleryImage({ image, slot, sizes, className, onSelect }: {
   const ref = useRef<HTMLButtonElement>(null);
   const reduce = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
-  const y = useTransform(scrollYProgress, [0, 1], ["-4%", "4%"]);
+  const y = useTransform(scrollYProgress, [0, 1], ["-1.2%", "1.2%"]);
   const large = slot === 1;
   const transition = reduce ? { duration: 0 } : { duration: 1.2, ease: easeOut, delay: large ? 0 : 0.15 + slot * 0.08 };
 
@@ -261,11 +263,12 @@ function GalleryImage({ image, slot, sizes, className, onSelect }: {
       animate={reduce ? "shown" : undefined}
       whileInView="shown"
       viewport={{ once: true, amount: 0.2 }}
-      className={`group relative block min-h-0 overflow-hidden rounded-2xl disabled:cursor-default ${className}`}
+      className={`about-photo group disabled:cursor-default ${className}`}
     >
-      <motion.span className="absolute inset-0 block overflow-hidden rounded-2xl" variants={{ hidden: { clipPath: galleryWipes[slot] }, shown: { clipPath: "inset(0% 0% 0% 0%)" } }} transition={transition}>
-        <motion.span className="absolute inset-0 block" variants={{ hidden: { scale: 1.22 }, shown: { scale: 1 } }} transition={reduce ? { duration: 0 } : { ...transition, duration: 1.6 }}>
-          <motion.span className="absolute inset-x-0 -inset-y-[6%] block" style={{ y: reduce ? 0 : y }}>
+      <motion.span aria-hidden="true" className="about-card-shadow absolute inset-0 block rounded-[inherit]" variants={{ hidden: { opacity: 0 }, shown: { opacity: 1 } }} transition={reduce ? { duration: 0 } : { duration: 0.5, delay: 0.9 }} />
+      <motion.span className="absolute inset-0 block overflow-hidden rounded-[inherit]" variants={{ hidden: { clipPath: galleryWipes[slot] }, shown: { clipPath: "inset(0% 0% 0% 0%)" } }} transition={transition}>
+        <motion.span className="absolute inset-0 block" variants={{ hidden: { scale: 1.18 }, shown: { scale: 1 } }} transition={reduce ? { duration: 0 } : { ...transition, duration: 1.6 }}>
+          <motion.span className="absolute -inset-[1.2%] block" style={{ y: reduce ? 0 : y }}>
             <AnimatePresence initial={false}>
               <motion.span
                 key={image.src}
@@ -275,7 +278,7 @@ function GalleryImage({ image, slot, sizes, className, onSelect }: {
                 exit={{ opacity: 0 }}
                 transition={reduce ? { duration: 0 } : { duration: 0.6, ease: easeOut }}
               >
-                <Image src={image.src} alt={image.alt} fill sizes={sizes} className="object-cover transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.04]" />
+                <Image src={image.src} alt={image.alt} fill sizes={sizes} style={{ objectPosition: image.position }} className="object-cover transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.04]" />
               </motion.span>
             </AnimatePresence>
           </motion.span>
@@ -287,8 +290,9 @@ function GalleryImage({ image, slot, sizes, className, onSelect }: {
 }
 
 function About() {
+  const reduce = useReducedMotion();
   const images = [
-    { src: siteAssets.about.tapes, alt: "Collection of adhesive tapes" },
+    { src: siteAssets.about.tapes, alt: "Collection of adhesive tapes", position: "left center" },
     { src: siteAssets.about.factory, alt: "Adhesive tape manufacturing line" },
     { src: siteAssets.about.stationery, alt: "Stationery products on a desk" },
   ];
@@ -305,22 +309,18 @@ function About() {
     return <GalleryImage image={images[positions[slot]]} slot={slot} sizes={sizes} className={className} onSelect={() => swapWithCenter(slot)} />;
   }
   return (
-    <section id="about" className="about-space overflow-clip">
-      <div className={shell}>
-        <div className="grid gap-x-16 gap-y-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-end">
-          <div>
-            <Kicker>About Kansuee</Kicker>
-            <RisingTitle className="about-title" text="Reliable Adhesive Tapes And Stationery Solutions" accent="For Every Industry." />
-          </div>
-          <Reveal delay={0.2} className="lg:pb-1.5">
-            <p className="section-text max-w-[34rem]">Our advanced manufacturing capabilities, quality processes and focus on innovation ensure reliable, high-performance products for diverse applications.</p>
-            <a href="#products" className="btn btn-solid mt-6">Know More About Us <ArrowRight size={17} aria-hidden="true" /></a>
+    <section id="about" className="about">
+      <div className="about-grid">
+        <Reveal className="about-kicker"><p>About Kansuee</p></Reveal>
+        <RisingTitle className="about-title" text="Reliable Adhesive Tapes And Stationery Solutions For Every Industry." />
+        {galleryImage(0, "(max-width:1023px) 45vw, 22vw", "about-photo-left")}
+        {galleryImage(1, "(max-width:639px) 100vw, (max-width:1023px) 65vw, 43vw", "about-photo-main")}
+        {galleryImage(2, "(max-width:1023px) 45vw, 22vw", "about-photo-right")}
+        <div className="about-copy">
+          <motion.span aria-hidden="true" className="about-rule" initial={{ scaleX: 0 }} animate={reduce ? { scaleX: 1 } : undefined} whileInView={{ scaleX: 1 }} viewport={viewport} transition={{ duration: reduce ? 0 : 0.8, ease: easeOut, delay: reduce ? 0 : 0.3 }} />
+          <Reveal delay={0.2}>
+            <p className={poppins.className}>Our advanced manufacturing capabilities, quality processes and focus on innovation ensure reliable, high-performance products for diverse applications.</p>
           </Reveal>
-        </div>
-        <div className="mt-9 grid grid-cols-2 gap-3 sm:h-[clamp(340px,40vw,600px)] sm:grid-cols-[1.85fr_1fr] sm:grid-rows-2 sm:gap-4 lg:mt-12 lg:gap-5">
-          {galleryImage(1, "(max-width:639px) 100vw, 65vw", "col-span-2 aspect-[5/4] sm:col-span-1 sm:row-span-2 sm:aspect-auto")}
-          {galleryImage(0, "(max-width:639px) 50vw, 35vw", "aspect-square sm:aspect-auto")}
-          {galleryImage(2, "(max-width:639px) 50vw, 35vw", "aspect-square sm:aspect-auto")}
         </div>
       </div>
     </section>
