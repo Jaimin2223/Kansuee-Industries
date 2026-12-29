@@ -8,6 +8,13 @@ export const siteAssets = {
     factory: "/images/about-factory.png",
     stationery: "/images/about-stationery-new.png",
   },
+  aboutPage: {
+    hero: "/images/about-page/hero.webp",
+    team: "/images/about-page/team.webp",
+    factoryFloor: "/images/about-page/factory-floor.webp",
+    qualityLab: "/images/about-page/quality-lab.webp",
+    boppTape: "/images/about-page/bopp-tape.webp",
+  },
   products: {
     hardware: "/assets/figma/hardware-tapes.png",
     stationery: "/assets/figma/stationery-products.png",

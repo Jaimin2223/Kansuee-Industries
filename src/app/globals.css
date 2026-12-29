@@ -90,6 +90,21 @@ a:focus-visible {
   background-color: rgba(13, 33, 24, 0.9);
 }
 
+/* The homepage film has a black bar along its top edge, which turned the glass
+   black. A blurred strip of the film stands in for it until the page scrolls. */
+.site-header[data-page="home"]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(rgba(13, 33, 24, 0.5), rgba(13, 33, 24, 0.5)), url("/images/header-film.webp") center / 100% 100% no-repeat;
+  content: "";
+  transition: opacity 0.5s ease;
+}
+
+.site-header[data-page="home"][data-scrolled="true"]::before {
+  opacity: 0;
+}
+
 /* The logo's fine lettering is dark, so it keeps its own white ground. */
 .site-logo {
   display: inline-flex;
@@ -478,6 +493,14 @@ a:focus-visible {
   background: #dce8e1;
   cursor: pointer;
   transition: border-color 0.3s ease, scale 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Five photos don't fit the narrowest phones at full size. */
+@media (max-width: 359px) {
+  .tm-avatar {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
 }
 
 .tm-avatar:hover {

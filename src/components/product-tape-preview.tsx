@@ -18,9 +18,11 @@ const PHONE = { rise: 8, grow: 1.06, lean: 0.08, overhang: 6 };
 const BLEED = { x: 70, top: 85, bottom: 55 };
 const FOV = 24;
 
-export default function ProductTapePreview({ model, active, onVisibleChange }: {
+export default function ProductTapePreview({ model, active, inPlace = false, onVisibleChange }: {
   model: TapeModel;
   active: boolean;
+  /** For rolls that already fill their card: barely lift or grow. */
+  inPlace?: boolean;
   onVisibleChange: (visible: boolean) => void;
 }) {
   const holderRef = useRef<HTMLSpanElement>(null);
@@ -164,6 +166,7 @@ export default function ProductTapePreview({ model, active, onVisibleChange }: {
       width = holder!.clientWidth;
       height = holder!.clientHeight;
       feel = window.innerWidth < 640 ? PHONE : DESKTOP;
+      if (inPlace) feel = { ...feel, rise: 0, grow: 1.06 };
       if (!width || !height) return;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setSize(width, height, false);
@@ -250,7 +253,7 @@ export default function ProductTapePreview({ model, active, onVisibleChange }: {
       renderer.forceContextLoss();
       canvas.remove();
     };
-  }, [model, onVisibleChange]);
+  }, [model, inPlace, onVisibleChange]);
 
   useEffect(() => { setTapped.current(active); }, [active, model]);
 
