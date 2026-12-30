@@ -123,17 +123,8 @@ function useBandReveal(ref: RefObject<HTMLElement | null>) {
 }
 
 function Kicker({ children, centered = false, light = false }: { children: ReactNode; centered?: boolean; light?: boolean }) {
-  const reduce = useReducedMotion();
   return (
     <Reveal className={`section-kicker ${centered ? "justify-center" : ""} ${light ? "text-white!" : ""}`}>
-      <motion.span
-        aria-hidden="true"
-        className="h-0.5 w-8 shrink-0 origin-left rounded-full bg-[var(--gold)]"
-        initial={{ scaleX: 0 }}
-        whileInView={{ scaleX: 1 }}
-        viewport={viewport}
-        transition={{ duration: reduce ? 0 : 0.8, ease: easeOut, delay: reduce ? 0 : 0.15 }}
-      />
       <p>{children}</p>
     </Reveal>
   );

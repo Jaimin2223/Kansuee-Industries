@@ -1,9 +1,8 @@
 "use client";
 
-import Image from "next/image";
-import { ExternalLink, X } from "lucide-react";
+import { ExternalLink, Maximize2, X } from "lucide-react";
 import { AnimatePresence, motion, useInView } from "motion/react";
-import { useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { directionsUrl, manufacturingBase as base, supplyLocations } from "@/data/supply-network";
 import { useGoogleMap } from "@/lib/google-map";
@@ -12,7 +11,8 @@ import "./supply-map.css";
 
 type Point = { x: number; y: number };
 
-// With this key the section is a real Google map. Without it, or if Google can't load, it is the drawn map.
+// With this key visitors can move and zoom the Google map. Without it, or if Google refuses it,
+// the map is Google's free embed, held still so the pins stay on their places.
 const googleKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 const network = [base, ...supplyLocations];
 
@@ -24,19 +24,25 @@ const watchScreen = (update: () => void) => {
   return () => query.removeEventListener("change", update);
 };
 
-// world-map.svg is drawn in this Miller projection, so real coordinates land on the right spot.
-const map = { width: 1000, height: 491, centreLng: 11, topLat: 83.7 };
-const miller = (lat: number) => 1.25 * Math.log(Math.tan(Math.PI / 4 + (0.4 * lat * Math.PI) / 180));
-const round = (value: number) => Math.round(value * 100) / 100; // Keeps server and browser output identical.
+const round = (value: number) => Math.round(value * 10) / 10;
 
-function project({ lat, lng }: { lat: number; lng: number }) {
-  return {
-    x: round(((lng - map.centreLng) / 360 + 0.5) * map.width),
-    y: round((map.width / (2 * Math.PI)) * (miller(map.topLat) - miller(lat))),
-  };
+// The embed only shows whole zoom levels, so narrow maps are drawn at `fits` pixels wide and scaled down.
+const embeds = {
+  wide: { zoom: 2, lat: 22, lng: 33, fits: 780 },
+  phone: { zoom: 1, lat: 15, lng: 33, fits: 390 },
+};
+const mercator = (lat: number) => (1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2;
+
+function placeOnEmbed(width: number, height: number) {
+  const view = width < 520 ? embeds.phone : embeds.wide;
+  const scale = Math.min(1, width / view.fits);
+  const world = 256 * 2 ** view.zoom * scale;
+  const points: Record<string, Point> = Object.fromEntries(network.map(({ id, lat, lng }) => [id, {
+    x: round(width / 2 + ((lng - view.lng) / 360) * world),
+    y: round(height / 2 + (mercator(lat) - mercator(view.lat)) * world),
+  }]));
+  return { points, scale, src: `https://www.google.com/maps?ll=${view.lat},${view.lng}&z=${view.zoom}&hl=en&gl=IN&output=embed` };
 }
-
-const drawnPoints: Record<string, Point> = Object.fromEntries(network.map((place) => [place.id, project(place)]));
 
 /** A curve from Ahmedabad: north-western routes sag, the others arch over the land. */
 function routeBetween(start: Point, end: Point) {
@@ -49,7 +55,7 @@ function routeBetween(start: Point, end: Point) {
 }
 
 // How long the leading dot takes, by distance.
-const seconds = (id: string) => round(1.6 + Math.hypot(drawnPoints[id].x - drawnPoints[base.id].x, drawnPoints[id].y - drawnPoints[base.id].y) / 190);
+const seconds = (place: { lat: number; lng: number }) => round(1.6 + Math.hypot(place.lng - base.lng, place.lat - base.lat) / 60);
 
 const factoryShape = "M0 11V0h3v5l4-2.6V5l4-2.6V11Zm2-3v1.5h1.6V8Zm3 0v1.5h1.6V8Zm3 0v1.5h1.6V8Z";
 const FactoryIcon = () => <svg viewBox="0 0 11 11" aria-hidden="true"><path fillRule="evenodd" d={factoryShape} fill="currentColor" /></svg>;
@@ -63,14 +69,25 @@ export function SupplyMap() {
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const googleRef = useRef<HTMLDivElement>(null);
+  const seen = useInView(mapRef, { once: true, amount: 0.25 });
   const nearby = useInView(mapRef, { margin: "600px", once: true });
   const small = useSyncExternalStore(watchScreen, () => window.matchMedia(smallScreen).matches, () => false);
   const google = useGoogleMap(googleRef, googleKey, nearby, network);
-  const onGoogle = Boolean(googleKey) && !google.failed;
-  const live = onGoogle && google.pane && google.points ? { pane: google.pane, points: google.points } : null;
-  const points = live ? live.points : drawnPoints;
-  // Percentages of the drawn map, or pixels in Google's moving layer.
-  const at = ({ x, y }: Point) => (live ? { "--x": `${x}px`, "--y": `${y}px` } : { "--x": `${round(x / 10)}%`, "--y": `${round((y / map.height) * 100)}%` }) as CSSProperties;
+  const embedded = !googleKey || google.failed;
+  const live = !embedded && google.pane && google.points ? { pane: google.pane, points: google.points } : null;
+
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    const box = mapRef.current;
+    if (!box || !embedded) return;
+    const watch = new ResizeObserver(() => setSize({ width: box.clientWidth, height: box.clientHeight }));
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, [embedded]);
+  const embed = embedded && size ? placeOnEmbed(size.width, size.height) : null;
+
+  const points = (live ?? embed)?.points;
+  const at = ({ x, y }: Point) => ({ "--x": `${x}px`, "--y": `${y}px` }) as CSSProperties;
   const place = supplyLocations.find(({ id }) => id === selected);
   const { side, align } = (place ?? base).popup;
 
@@ -93,12 +110,12 @@ export function SupplyMap() {
   const lit = [hovered, selected].find((id) => id && id !== base.id);
   const routeState = (id: string) => (!lit ? undefined : lit === id ? "on" : "off");
 
-  const pin = (id: string, name: string, order: number) => (
+  const pin = (id: string, name: string, order: number, point: Point) => (
     <motion.button
       key={id}
       type="button"
       className={`sm-pin${id === base.id ? " sm-pin-base" : ""}`}
-      style={at(points[id])}
+      style={at(point)}
       data-state={routeState(id)}
       aria-pressed={selected === id}
       aria-label={id === base.id ? `${name}, manufacturing base` : `${name}, supply location`}
@@ -118,13 +135,14 @@ export function SupplyMap() {
     </motion.button>
   );
 
-  const routesAndPins = (
+  const routesAndPins = points && (
     <>
-      <motion.svg className="sm-routes" viewBox={live ? undefined : `0 0 ${map.width} ${map.height}`} aria-hidden="true" variants={{ hidden: { opacity: 0 }, shown: { opacity: 1 } }} transition={reduce ? { duration: 0 } : { duration: 0.8, delay: 0.7 }}>
-        {supplyLocations.map(({ id }) => {
+      <motion.svg className="sm-routes" aria-hidden="true" variants={{ hidden: { opacity: 0 }, shown: { opacity: 1 } }} transition={reduce ? { duration: 0 } : { duration: 0.8, delay: 0.7 }}>
+        {supplyLocations.map((location) => {
+          const { id } = location;
           const route = routeBetween(points[base.id], points[id]);
           return (
-            <g key={id} data-state={routeState(id)} style={{ "--seconds": `${seconds(id)}s` } as CSSProperties}>
+            <g key={id} data-state={routeState(id)} style={{ "--seconds": `${seconds(location)}s` } as CSSProperties}>
               <path className="sm-line" d={route} />
               <path className="sm-dots" d={route} />
               <path className="sm-traveller" d={route} pathLength={100} />
@@ -132,8 +150,8 @@ export function SupplyMap() {
           );
         })}
       </motion.svg>
-      {supplyLocations.map(({ id, name }, i) => pin(id, name, i + 1))}
-      {pin(base.id, base.name, 0)}
+      {supplyLocations.map(({ id, name }, i) => pin(id, name, i + 1, points[id]))}
+      {pin(base.id, base.name, 0, points[base.id])}
     </>
   );
 
@@ -146,7 +164,7 @@ export function SupplyMap() {
             className="sm-popup"
             data-side={side}
             data-base={!place}
-            style={{ ...at(points[(place ?? base).id]), "--align": `${align}%`, transformOrigin: side === "left" ? `100% ${align}%` : `${align}% ${side === "above" ? "100%" : "0%"}` } as CSSProperties}
+            style={{ ...(points && at(points[(place ?? base).id])), "--align": `${align}%`, transformOrigin: side === "left" ? `100% ${align}%` : `${align}% ${side === "above" ? "100%" : "0%"}` } as CSSProperties}
             initial={{ opacity: 0, scale: reduce ? 1 : 0.86 }}
             animate={{ opacity: 1, scale: 1, transition: { duration: reduce ? 0 : 0.32, ease: easeOut } }}
             onAnimationComplete={(played) => { if (typeof played === "object" && "opacity" in played && played.opacity === 1) showChosen(); }}
@@ -173,21 +191,32 @@ export function SupplyMap() {
     </div>
   );
 
+  const layer = <motion.div className="sm-layer" initial="hidden" animate={seen || reduce ? "shown" : "hidden"}>{routesAndPins}{!small && details}</motion.div>;
+
   return (
     <div className="sm" role="group" aria-label="Supply network map" onKeyDown={(event) => { if (event.key === "Escape") setSelected(null); }}>
-      <motion.div ref={mapRef} className="sm-map" data-google={onGoogle} data-moving={onScreen && !reduce} initial="hidden" animate={reduce ? "shown" : undefined} whileInView="shown" viewport={{ once: true, amount: 0.25 }}>
-        {!onGoogle && (
-          <motion.div className="sm-land" variants={{ hidden: { opacity: 0, scale: 0.96 }, shown: { opacity: 1, scale: 1 } }} transition={reduce ? { duration: 0 } : { duration: 0.9, ease: easeOut }}>
-            <Image src="/images/world-map.svg" alt="" fill unoptimized />
-          </motion.div>
+      <div ref={mapRef} className="sm-map" data-moving={onScreen && !reduce}>
+        {embedded ? (
+          <div className="sm-embed">
+            {embed && nearby && (
+              <iframe
+                src={embed.src}
+                title="World map by Google"
+                tabIndex={-1}
+                referrerPolicy="strict-origin-when-cross-origin"
+                style={{ width: `${100 / embed.scale}%`, height: `${100 / embed.scale}%`, scale: embed.scale }}
+              />
+            )}
+            <span className="sm-hold" aria-hidden="true" />
+            <a className="sm-larger" href="https://www.google.com/maps/@22,60,3z" target="_blank" rel="noopener noreferrer" aria-label="Open a larger map in Google Maps"><Maximize2 aria-hidden="true" /></a>
+          </div>
+        ) : (
+          <div ref={googleRef} className="sm-google" />
         )}
-        {onGoogle && <div ref={googleRef} className="sm-google" />}
-        {live
-          ? createPortal(<motion.div className="sm-layer" initial="hidden" animate="shown">{routesAndPins}{!small && details}</motion.div>, live.pane)
-          : !onGoogle && routesAndPins}
-      </motion.div>
+        {live ? createPortal(layer, live.pane) : embed && layer}
+      </div>
 
-      {(!live || small) && details}
+      {small && details}
 
       <ul className="sm-list">
         {supplyLocations.map(({ id, name }) => (

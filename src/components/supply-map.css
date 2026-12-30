@@ -44,10 +44,10 @@
 
 .sm-map {
   position: relative;
-  aspect-ratio: 1000 / 491;
+  --sm-stroke: 1.2;
+  aspect-ratio: 1000 / 560;
 }
 
-.sm-land,
 .sm-routes {
   position: absolute;
   inset: 0;
@@ -55,21 +55,60 @@
   height: 100%;
 }
 
-/* The Google map. Pins, routes and popups sit in a layer that Google moves with it. */
-.sm-map[data-google="true"] {
-  --sm-stroke: 1.2;
-  aspect-ratio: 1000 / 560;
-  overflow: hidden;
-  border: 1px solid #e4ece6;
-  border-radius: 20px;
-  background: #aadaff;
-}
-
+/* Google's map: the free embed, or the one with a key that visitors can move. */
+.sm-embed,
 .sm-google {
   width: 100%;
   height: 100%;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #5bd1e8;
 }
 
+.sm-embed {
+  position: relative;
+}
+
+.sm-embed iframe {
+  display: block;
+  max-width: none;
+  border: 0;
+  transform-origin: 0 0;
+}
+
+/* Keeps the embed still under the pins. Google's own links along the edges stay usable. */
+.sm-hold {
+  position: absolute;
+  inset: 0 0 16px;
+  clip-path: polygon(150px 0, 100% 0, 100% 100%, 64px 100%, 64px calc(100% - 52px), 0 calc(100% - 52px), 0 48px, 150px 48px);
+}
+
+.sm-larger {
+  position: absolute;
+  right: 6px;
+  bottom: 20px;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  color: #33413a;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.sm-larger:hover {
+  background: #006b3f;
+  color: #fff;
+}
+
+.sm-larger svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Pins, routes and popups, over the embed or inside the layer Google moves with its map. */
 .sm-layer {
   position: absolute;
   top: 0;
@@ -546,10 +585,6 @@
     align-self: start; /* The map stays put when the details open. */
   }
 
-  .sm-map {
-    --sm-stroke: 1.25;
-  }
-
   .sm-tag {
     font-size: 0; /* Name only. */
   }
@@ -574,20 +609,8 @@
   }
 
   .sm-map {
-    --sm-stroke: 1.9;
-    margin-inline: -0.5rem;
-  }
-
-  .sm-map[data-google="true"] {
     --sm-stroke: 1;
     aspect-ratio: 1;
-    margin-inline: 0;
-    border-radius: 16px;
-  }
-
-  .sm-dots {
-    stroke-dasharray: 0.01 15.99;
-    stroke-dashoffset: 16;
   }
 
   .sm-layer .sm-dots {
