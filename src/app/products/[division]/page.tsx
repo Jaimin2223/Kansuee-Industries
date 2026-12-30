@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { DivisionPage } from "@/components/products-page";
 import { divisionHref, findDivision, productDivisions } from "@/data/products";
 
 type Props = { params: Promise<{ division: string }> };
@@ -15,6 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title, description, alternates: { canonical: divisionHref(division) }, openGraph: { title, description, type: "website" } };
 }
 
-export default async function Page({ params }: Props) {
-  return <DivisionPage slug={(await params).division} />;
+// The listing itself is in layout.tsx. The router scrolls to this empty line, so arriving visitors start at the top.
+export default function Page() {
+  return <div aria-hidden="true" />;
 }

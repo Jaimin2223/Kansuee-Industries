@@ -1,31 +1,7 @@
-import type { Metadata } from "next";
-import { Poppins } from "next/font/google";
-import { AboutPage } from "@/components/about-page";
-import "./about-us.css";
+import { redirect } from "next/navigation";
+import { aboutHome } from "@/data/about-pages";
 
-const poppins = Poppins({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  variable: "--font-poppins",
-  display: "swap",
-});
-
-export const metadata: Metadata = {
-  title: "About Us | Kansuee Industries",
-  description:
-    "Meet the people, divisions and quality processes behind Kansuee Industries, manufacturer of adhesive tapes and stationery products in Ahmedabad, India.",
-  alternates: { canonical: "/about-us" },
-  openGraph: {
-    title: "About Us | Kansuee Industries",
-    description: "The people, divisions and quality processes behind Kansuee Industries.",
-    type: "website",
-  },
-};
-
+// Each About Us topic has its own page. Older links to /about-us open the first one.
 export default function Page() {
-  return (
-    <div className={poppins.variable}>
-      <AboutPage />
-    </div>
-  );
+  redirect(aboutHome);
 }

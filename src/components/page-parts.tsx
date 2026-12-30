@@ -95,8 +95,8 @@ export function BrandPromises() {
   return <><span>Built on Trust</span><span>Driven by Quality</span><span>Powered by Technology</span></>;
 }
 
-export function EnquiryButton({ href = "#contact" }: { href?: string }) {
-  return <a href={href} className="ab-hero-button">ENQUIRY NOW <ArrowRight aria-hidden="true" /></a>;
+export function EnquiryButton() {
+  return <a href="#contact" className="ab-hero-button">ENQUIRY NOW <ArrowRight aria-hidden="true" /></a>;
 }
 
 /** className sizes the photo. tapeModel or rollModel swaps it for a 3D roll on hover, pieces sets its parts moving. */
@@ -126,7 +126,7 @@ function ProductImage({ product, active, tapped, inPlace }: { product: ProductCa
   );
 }
 
-/** listing gives the cards the homepage's full hover effect and makes each one a link. A tap previews the card first. */
+/** listing gives the cards the homepage's full hover effect and makes each one a link that opens over the listing. */
 export function ProductCards({ products, listing = false }: { products: ProductCard[]; listing?: boolean }) {
   const reduce = useReducedMotion();
   const [active, setActive] = useState<number | null>(null);
@@ -140,12 +140,13 @@ export function ProductCards({ products, listing = false }: { products: ProductC
         onPointerEnter={(event) => { if (event.pointerType === "mouse") setActive(i); }}
         onPointerLeave={(event) => { if (event.pointerType === "mouse") setActive(null); }}
         onClick={() => {
+          if (listing) return; // The link opens the product.
           const touch = window.matchMedia("(hover: none)").matches;
           const next = touch && tapped === i ? null : i;
           setActive(next);
           if (touch) setTapped(next);
         }}
-        onFocus={() => setActive(i)}
+        onFocus={(event) => { if (!listing || event.target.matches(":focus-visible")) setActive(i); }}
         onBlur={() => { if (tapped !== i) setActive(null); }}
         initial={{ opacity: 0, y: 60 }}
         animate={reduce ? { opacity: 1, y: 0 } : undefined}
@@ -153,13 +154,13 @@ export function ProductCards({ products, listing = false }: { products: ProductC
         viewport={viewport}
         transition={reduce ? { duration: 0 } : { duration: 0.85, ease: easeOut, delay: i * 0.12 }}
       >
-        {listing && <Link href={product.href} aria-hidden="true" tabIndex={-1} className="ab-product-cover" />}
+        {listing && <Link href={product.href} scroll={false} aria-hidden="true" tabIndex={-1} className="ab-product-cover" />}
         <ProductImage product={product} active={active === i} tapped={tapped === i} inPlace={!listing && product.tapeModel === "masking"} />
         <div className="ab-product-copy">
           <h3>{product.title}</h3>
           <span aria-hidden="true" className="ab-product-rule" />
           <p>{product.text}</p>
-          <div className="ab-product-action"><div><Link href={product.href}>Explore Products <span aria-hidden="true">→</span></Link></div></div>
+          <div className="ab-product-action"><div><Link href={product.href} scroll={!listing}>Explore Products <span aria-hidden="true">→</span></Link></div></div>
         </div>
       </motion.article>
     );

@@ -1,10 +1,10 @@
-/* Factory photo behind the shared inner-page hero (see about-us.css). */
+/* Product photo behind the shared inner-page hero (see about-us.css). */
 /* The photo darkens towards the copy. */
 .pd-hero::before {
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: linear-gradient(90deg, rgba(6, 14, 11, 0.66), rgba(6, 14, 11, 0.52) 14.5%, rgba(6, 14, 11, 0.27) 29%, rgba(6, 14, 11, 0.07) 44%, transparent 58%), rgba(6, 20, 14, 0.05);
+  background: linear-gradient(271.65deg, rgba(23, 107, 58, 0.1) -1.58%, rgba(0, 0, 0, 0.65) 58.49%);
   content: "";
   pointer-events: none;
 }
@@ -15,7 +15,7 @@
 }
 
 .pd-hero .ab-hero-text {
-  max-width: calc(640 * var(--u));
+  max-width: calc(560 * var(--u));
   line-height: 1.57;
 }
 
@@ -41,16 +41,25 @@
 
 /* Tablet and phone */
 @media (max-width: 1023px) {
-  .pd-hero::before {
-    background: linear-gradient(90deg, rgba(6, 14, 11, 0.68), rgba(6, 14, 11, 0.45) 60%, rgba(6, 14, 11, 0.2));
+  .pd-hero-hardware .ab-hero-image {
+    object-position: 66% center;
+  }
+
+  .pd-hero-stationery .ab-hero-image {
+    object-position: 60% center;
   }
 
   .pd-hero .ab-hero-text {
-    max-width: 34rem;
+    max-width: 26rem;
   }
 }
 
 @media (max-width: 639px) {
+  /* The copy runs the full width of the lower half here, so that half is shaded a little more. */
+  .pd-hero::before {
+    background: linear-gradient(transparent 20%, rgba(0, 0, 0, 0.5) 55%), linear-gradient(271.65deg, rgba(23, 107, 58, 0.1) -1.58%, rgba(0, 0, 0, 0.65) 58.49%);
+  }
+
   .pd-hero .ab-hero-copy {
     bottom: 3rem;
   }

@@ -1,4 +1,5 @@
-import { checkContact, contactFields, trimContact, type ContactValues } from "@/lib/contact-form";
+import { findCountry } from "@/data/countries";
+import { checkContact, contactFields, fullPhone, trimContact, type ContactValues } from "@/lib/contact-form";
 
 /*
  * Receives the contact form and passes it to the service in CONTACT_FORM_ENDPOINT
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ ...values, subject: `Website enquiry from ${values.name}`, ...(key && { access_key: key }) }),
+      body: JSON.stringify({ ...values, country: findCountry(values.country)?.name, phone: fullPhone(values), subject: `Website enquiry from ${values.name}`, ...(key && { access_key: key }) }),
       signal: AbortSignal.timeout(12_000),
     });
     // Some form services answer 200 and put the failure in the body.

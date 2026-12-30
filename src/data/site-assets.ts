@@ -12,6 +12,7 @@ export const siteAssets = {
     hero: "/images/about-page/hero.webp",
     team: "/images/about-page/team.webp",
     factoryFloor: "/images/about-page/factory-floor.webp",
+    journey: "/images/about-page/journey.webp",
     qualityLab: "/images/about-page/quality-lab.webp",
     boppTape: "/images/about-page/bopp-tape.webp",
   },

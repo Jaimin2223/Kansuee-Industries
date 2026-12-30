@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { catalogueFile, factoryPhoto, whatsappLink } from "@/data/products";
+import { catalogueFile, heroPhotos, whatsappLink } from "@/data/products";
+import type { Division } from "./division-tabs";
 import { EnquiryButton, PageHero, type TitlePart } from "./page-parts";
-import "./factory-hero.css";
+import "./products-hero.css";
 
 function CatalogueButton() {
   const link = catalogueFile
@@ -10,25 +11,24 @@ function CatalogueButton() {
   return <a {...link} className="ab-hero-button pd-hero-button">DOWNLOAD CATALOGUE</a>;
 }
 
-/** The opening of the product and contact pages. */
-export function FactoryHero({ ready, label, title, text, enquiryHref, className = "" }: {
+/** The opening of the product pages. */
+export function ProductsHero({ ready, photo, label, title, text }: {
   ready: boolean;
+  photo: Division;
   label: string;
   title: TitlePart[];
   text: ReactNode;
-  enquiryHref?: string;
-  className?: string;
 }) {
   return (
     <PageHero
       ready={ready}
-      className={`pd-hero ${className}`}
-      image={factoryPhoto}
-      alt="Kansuee Industries factory building and gate"
+      className={`pd-hero pd-hero-${photo}`}
+      image={heroPhotos[photo].src}
+      alt={heroPhotos[photo].alt}
       label={label}
       title={title}
       text={text}
-      actions={<><EnquiryButton href={enquiryHref} /><CatalogueButton /></>}
+      actions={<><EnquiryButton /><CatalogueButton /></>}
     />
   );
 }

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { ProductDetailsPage } from "@/components/product-details-page";
 import { findProduct, productDivisions, productHref } from "@/data/products";
 
 type Props = { params: Promise<{ division: string; product: string }> };
@@ -18,7 +17,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title, description, alternates: { canonical: productHref(found.division, product) }, openGraph: { title, description, type: "website" } };
 }
 
-export default async function Page({ params }: Props) {
-  const { division, product } = await params;
-  return <ProductDetailsPage divisionSlug={division} slug={product} />;
+// This address opens the product over its division's listing, which is in ../layout.tsx.
+// The router scrolls to this empty line, so arriving visitors start at the top.
+export default function Page() {
+  return <div aria-hidden="true" />;
 }

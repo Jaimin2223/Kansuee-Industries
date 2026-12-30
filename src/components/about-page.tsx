@@ -2,29 +2,28 @@
 
 import gsap from "gsap";
 import Image from "next/image";
-import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
+import Link from "next/link";
+import { motion, useScroll, useTransform } from "motion/react";
 import {
+  ArrowRight,
   Box,
-  Building2,
-  ChartLine,
   CircleCheck,
   ClipboardCheck,
-  Factory,
   FileCheck,
   FlaskRound,
   Handshake,
-  Layers,
   Play,
   SearchCheck,
   ShieldCheck,
-  Toolbox,
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { aboutHome, aboutPages, findAboutPage, type AboutSlug } from "@/data/about-pages";
+import { productDivisions, productHref } from "@/data/products";
 import { siteAssets } from "@/data/site-assets";
-import { DivisionTabs, type Division } from "./division-tabs";
-import { BrandPromises, EnquiryButton, Label, PageHero, ProductCards, Title, type ProductCard } from "./page-parts";
+import type { Division } from "./division-tabs";
+import { BrandPromises, EnquiryButton, Label, PageHero, Title } from "./page-parts";
 import { useScrollScene } from "./scroll-scene";
 import { easeOut, Reveal, SiteShell, useReducedMotion, viewport } from "./site-shell";
 
@@ -145,64 +144,30 @@ function Rule() {
   return <motion.span aria-hidden="true" className="ab-rule" initial={{ scaleX: 0 }} animate={reduce ? { scaleX: 1 } : undefined} whileInView={{ scaleX: 1 }} viewport={viewport} transition={{ duration: reduce ? 0 : 0.8, ease: easeOut, delay: reduce ? 0 : 0.3 }} />;
 }
 
-const divisions: Record<Division, ProductCard[]> = {
-  hardware: [
-    { title: "BOPP Packaging Tape", text: "Strong, durable and reliable tapes for packaging and sealing needs.", image: siteAssets.aboutPage.boppTape, width: 588, height: 395, className: "ab-tape-bopp", tapeModel: "packing", href: "/#products" },
-    { title: "Masking Tapes", text: "Versatile, high-performance tapes for industrial and general applications.", image: "/images/product-masking-new.png", width: 1184, height: 1392, className: "ab-tape-masking", tapeModel: "masking", href: "/#products" },
-    { title: "Surface Protection Tapes", text: "Everyday stationery essentials for offices, schools and institutions.", image: "/images/product-third-new.png", width: 372, height: 241, className: "ab-tape-surface", tapeModel: "blue", href: "/#products" },
-  ],
-  stationery: [
-    { title: "Stationery Products", text: "Everyday stationery essentials for offices, schools and institutions.", image: "/images/product-notebooks-transparent.png", width: 444, height: 278, className: "ab-tape-stationery", href: "/#products" },
-  ],
-};
-
-function Divisions() {
-  const reduce = useReducedMotion();
-  const [division, setDivision] = useState<Division>("hardware");
-  const products = divisions[division];
-
-  return (
-    <section className="ab-divisions">
-      <div className="ab-center">
-        <Label className="ab-label-small">Our Product Divisions</Label>
-        <Title className="ab-title ab-title-wide" parts={[{ text: "Two Divisions. One" }, { text: "Commitment To Quality.", accent: true }]} />
-        <Reveal delay={0.1}><p className="ab-lead ab-divisions-text">A focused range of industrial adhesive tapes and everyday stationery, designed for businesses and institutions.</p></Reveal>
-        <Reveal delay={0.15}>
-          <DivisionTabs className="ab-tabs" value={division} onChange={setDivision} />
-        </Reveal>
-      </div>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={division} className="ab-products" data-count={products.length} exit={{ opacity: 0, y: reduce ? 0 : -12 }} transition={{ duration: reduce ? 0 : 0.2 }}>
-          <ProductCards products={products} />
-        </motion.div>
-      </AnimatePresence>
-      <Image src="/images/product-curve.png" alt="" aria-hidden="true" width={340} height={175} className="ab-curve" />
-    </section>
-  );
-}
-
-const milestones: [LucideIcon, string, string][] = [
-  [Building2, "Year 1", "Incorporation and establishment of Kansuee Industries Pvt. Ltd."],
-  [Toolbox, "Year 2", "Expanded adhesive tape manufacturing and slitting capabilities."],
-  [Factory, "Year 3", "Scaled production capacity to serve regional and national distributors."],
-  [Layers, "Year 4", "Introduced Stationery Division and expanded specialty tape categories."],
-  [ChartLine, "Year 5", "Upgraded automation, testing labs, and warehousing for wider markets."],
+const milestones: [year: string, text: string][] = [
+  ["2016", "Incorporation and establishment of Kansuee Industries Pvt. Ltd."],
+  ["2016", "Expanded adhesive tape manufacturing and slitting capabilities."],
+  ["2016", "Scaled production capacity to serve regional and national distributors."],
+  ["2026", "Introduced Stationery Division and expanded specialty tape categories."],
+  ["2026", "Upgraded automation, testing labs and warehousing for wider markets."],
 ];
 
-// The line runs from year to year with the scroll; each stop arrives as it is reached.
+// The line runs down from year to year with the scroll; each stop arrives as it is reached.
 function buildJourney(root: HTMLElement) {
   const select = gsap.utils.selector(root);
+  const phone = window.innerWidth < 1024; // Every card is on the right there.
+  const side = (i: number) => (i % 2 || phone ? 1 : -1);
   // Set first, so every stop also returns to its hidden state on the way back up.
   gsap.set(select("[data-stop]"), { scale: 0.4, opacity: 0 });
-  gsap.set(select("[data-card]"), { y: 44, opacity: 0 });
-  gsap.set(select("[data-line]"), { "--drawn": 0 });
+  gsap.set(select("[data-card]"), { x: (i: number) => side(i) * 48, opacity: 0 });
+  gsap.set(select("[data-line]"), { scaleY: 0, transformOrigin: "50% 0%" });
   return gsap.timeline({
     defaults: { ease: "none" },
-    scrollTrigger: { trigger: root, start: "top 82%", end: "top 38%", scrub: 0.6, invalidateOnRefresh: true },
+    scrollTrigger: { trigger: root, start: "top 86%", end: "bottom 88%", scrub: 0.6, invalidateOnRefresh: true },
   })
-    .to(select("[data-line]"), { "--drawn": 1, duration: 1 }, 0)
+    .to(select("[data-line]"), { scaleY: 1, duration: 1 }, 0)
     .to(select("[data-stop]"), { scale: 1, opacity: 1, duration: 0.18, stagger: 0.19, ease: "back.out(1.6)" }, 0)
-    .to(select("[data-card]"), { y: 0, opacity: 1, duration: 0.26, stagger: 0.18, ease: "power2.out" }, 0.04);
+    .to(select("[data-card]"), { x: 0, opacity: 1, duration: 0.24, stagger: 0.18, ease: "power2.out" }, 0.03);
 }
 
 function Journey() {
@@ -210,25 +175,24 @@ function Journey() {
   const listRef = useRef<HTMLOListElement>(null);
   const reduce = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
-  const y = useTransform(scrollYProgress, [0, 1], ["-7%", "7%"]);
+  const y = useTransform(scrollYProgress, [0, 1], ["-3%", "3%"]);
   useScrollScene(listRef, reduce, buildJourney);
   return (
-    <section ref={ref} className="ab-journey">
-      <motion.div aria-hidden="true" className="absolute inset-x-0 -inset-y-[8%] -z-20" style={{ y: reduce ? 0 : y }}>
-        <Image src={siteAssets.mission} alt="" fill sizes="(max-width:1023px) 200vw, 120vw" className="object-cover grayscale lg:object-fill" />
+    <section ref={ref} className="aj">
+      <motion.div aria-hidden="true" className="aj-photo" style={{ y: reduce ? 0 : y }}>
+        <Image src={siteAssets.aboutPage.journey} alt="" fill sizes="(max-width:1023px) 200vw, 100vw" />
       </motion.div>
-      <div aria-hidden="true" className="ab-journey-tint" />
       <div className="ab-center">
-        <Label className="ab-label-gold">Our Journey</Label>
-        <Title className="ab-title ab-title-light" parts={[{ text: "Milestones That Shaped Us" }]} />
-        <Reveal delay={0.1}><p className="ab-journey-text">A look at our steady growth, manufacturing expansion, and product evolution over the years.</p></Reveal>
+        <Label>Our Journey</Label>
+        <Title className="aj-title" parts={[{ text: "Milestones That Shaped Us" }]} />
+        <Reveal delay={0.1}><p className="aj-text">A look at our steady growth, manufacturing expansion, and product evolution over the years.</p></Reveal>
       </div>
-      <ol ref={listRef} className="ab-container ab-timeline">
-        <li aria-hidden="true" data-line className="ab-timeline-line" />
-        {milestones.map(([Icon, year, text]) => (
-          <li key={year} className="ab-milestone">
-            <span data-stop className="ab-stop"><Icon aria-hidden="true" /></span>
-            <div data-card className="ab-milestone-card"><h3>{year}</h3><p>{text}</p></div>
+      <ol ref={listRef} className="aj-timeline">
+        <li aria-hidden="true" data-line className="aj-line" />
+        {milestones.map(([year, text], i) => (
+          <li key={i} className="aj-milestone">
+            <span data-stop className="aj-stop"><span><small>Year</small> {year}</span></span>
+            <div data-card className="aj-side"><p className="aj-card">{text}</p></div>
           </li>
         ))}
       </ol>
@@ -286,17 +250,84 @@ function Quality() {
   );
 }
 
-export function AboutPage() {
+const verticals: Record<Division, { intro: string; lead?: string; outro: string }> = {
+  hardware: {
+    intro: "Under the Hardware Division, Kansuee Industries manufactures and supplies a wide range of high-quality adhesive tapes for diverse industrial and commercial applications, including:",
+    outro: "Our adhesive tape solutions are designed to provide reliable bonding, durability and consistent performance across various applications.",
+  },
+  stationery: {
+    intro: "The Stationery Division offers a range of everyday stationery essentials designed for offices, schools, institutions and businesses.",
+    lead: "Our product range includes:",
+    outro: "Our stationery products focus on everyday convenience, dependable quality and practical usability.",
+  },
+};
+// The design's own order.
+const productOrder = ["bopp-self-adhesive-tapes", "masking-tapes", "double-sided-tapes"];
+const place = (slug: string) => (productOrder.indexOf(slug) + productOrder.length + 1) % (productOrder.length + 1);
+
+function Verticals() {
+  const reduce = useReducedMotion();
+  return (
+    <section className="av">
+      <Title className="av-title" parts={[{ text: "Our Brands & Business Verticals" }]} />
+      <Reveal delay={0.1}><p className="av-lead">Kansuee Industries operates through two specialised business divisions, delivering reliable products and solutions for industrial, commercial and everyday applications.</p></Reveal>
+      {productDivisions.map((division) => {
+        const { intro, lead, outro } = verticals[division.slug];
+        return (
+          <article key={division.slug} className="av-division">
+            <Reveal><h3>{division.name}</h3></Reveal>
+            <Reveal delay={0.06}><p>{intro}</p></Reveal>
+            {lead && <Reveal delay={0.1}><p className="av-range">{lead}</p></Reveal>}
+            <motion.ul initial="hidden" animate={reduce ? "shown" : undefined} whileInView="shown" viewport={viewport} transition={{ staggerChildren: reduce ? 0 : 0.07, delayChildren: reduce ? 0 : 0.1 }}>
+              {[...division.products].sort((a, b) => place(a.slug) - place(b.slug)).map((product) => (
+                <motion.li key={product.slug} variants={{ hidden: { opacity: 0, x: -18 }, shown: { opacity: 1, x: 0 } }} transition={reduce ? { duration: 0 } : { duration: 0.6, ease: easeOut }}>
+                  <Link href={productHref(division, product)}>{product.name}<ArrowRight aria-hidden="true" /></Link>
+                </motion.li>
+              ))}
+            </motion.ul>
+            <Reveal><p>{outro}</p></Reveal>
+          </article>
+        );
+      })}
+    </section>
+  );
+}
+
+function Breadcrumbs({ slug }: { slug: AboutSlug }) {
+  const first = slug === aboutPages[0].slug;
+  return (
+    <nav aria-label="Breadcrumb" className="ab-crumbs">
+      <Reveal>
+        <ol>
+          <li><Link href="/">Home</Link></li>
+          <li>{first ? "About Us" : <Link href={aboutHome}>About Us</Link>}</li>
+          <li aria-current="page">{findAboutPage(slug)?.title}</li>
+        </ol>
+      </Reveal>
+    </nav>
+  );
+}
+
+const sections: Record<AboutSlug, () => ReactNode> = {
+  "company-overview": Overview,
+  "company-introduction": Introduction,
+  "our-journey": Journey,
+  "certifications-quality-assurance": Quality,
+  "brands-business-verticals": Verticals,
+};
+
+/** One About Us page: the shared hero, then that page's own section. */
+export function AboutPage({ slug }: { slug: AboutSlug }) {
+  const Section = sections[slug];
   return (
     <SiteShell page="about">
       {({ ready }) => (
         <div className="ab">
           <Hero ready={ready} />
-          <Introduction />
-          <Overview />
-          <Divisions />
-          <Journey />
-          <Quality />
+          <div className="ab-body" data-section={slug}>
+            <Breadcrumbs slug={slug} />
+            <Section />
+          </div>
         </div>
       )}
     </SiteShell>

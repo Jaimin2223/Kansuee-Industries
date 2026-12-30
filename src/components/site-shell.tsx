@@ -6,7 +6,9 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, MotionConfig, useScroll, useSpring } from "motion/react";
 import { ChevronDown, Mail, MapPin, Menu, Phone, Search, X } from "lucide-react";
 import { createContext, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { aboutHome } from "@/data/about-pages";
 import { siteAssets } from "@/data/site-assets";
+import { AboutMenu, MobileAboutMenu } from "./about-menu";
 import { MobileProductMenu, ProductMenu } from "./product-menu";
 import { ScrollIndicator } from "./scroll-indicator";
 
@@ -76,7 +78,7 @@ export function RisingTitle({ text, accent, className = "" }: { text: string; ac
 const footerQuickLinks = [
   ["Home", "#home"],
   ["Become a Distributor", "#contact"],
-  ["About Us", "/about-us"],
+  ["About Us", aboutHome],
   ["Private Labelling", "#contact"],
   ["Our Brands / Products", "/products"],
   ["Global Presence", "#reach"],
@@ -130,7 +132,7 @@ const CurrentPage = createContext<SitePage>("home");
 
 // Sections of the home page that light up their menu item while scrolling.
 const navTargets: Record<string, string> = { Home: "#home", "About Us": "#about", Products: "#products", "Contact Us": "#contact" };
-const navPages: Record<string, string> = { "About Us": "/about-us", Products: "/products", "Contact Us": "/contact-us" };
+const navPages: Record<string, string> = { "About Us": aboutHome, Products: "/products", "Contact Us": "/contact-us" };
 const navHref = (item: string) => navPages[item] ?? navTargets[item] ?? "#contact";
 const pageNavItem: Record<SitePage, string> = { home: "Home", about: "About Us", products: "Products", contact: "Contact Us" };
 
@@ -233,7 +235,8 @@ function Navbar({ ready }: { ready: boolean }) {
                   {[1, 2, 3].includes(index) && <ChevronDown size={12} strokeWidth={2.25} aria-hidden="true" className="site-nav-chevron" />}
                 </MotionLink>
               );
-              return item === "Products" ? <ProductMenu key={item} reduce={reduce}>{link}</ProductMenu> : link();
+              if (item === "About Us") return <AboutMenu key={item}>{link}</AboutMenu>;
+              return item === "Products" ? <ProductMenu key={item}>{link}</ProductMenu> : link();
             })}
           </nav>
           <div className="flex shrink-0 items-center gap-2.5">
@@ -264,7 +267,9 @@ function Navbar({ ready }: { ready: boolean }) {
                       {item}
                     </MotionLink>
                   );
-                  return item === "Products" ? <MobileProductMenu key={item} reduce={reduce} onNavigate={() => setOpen(false)}>{link}</MobileProductMenu> : link;
+                  const close = () => setOpen(false);
+                  if (item === "About Us") return <MobileAboutMenu key={item} onNavigate={close}>{link}</MobileAboutMenu>;
+                  return item === "Products" ? <MobileProductMenu key={item} onNavigate={close}>{link}</MobileProductMenu> : link;
                 })}
               </nav>
               <CallLink full className="w-fit shrink-0" />

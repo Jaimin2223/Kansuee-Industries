@@ -4,14 +4,19 @@ import type { RollModel } from "@/components/product-roll-preview";
 import type { TapeModel } from "@/components/product-tape-preview";
 
 /*
- * Static content for every product page, until an API supplies it. All products
- * share one page layout, so each needs every required field below.
+ * Static content for the product listings and the details that open over them,
+ * until an API supplies it. Every product needs every required field below.
  *
  * SAMPLE CONTENT: only the BOPP tape details come from Kansuee. The text and
  * specifications of the other products are general drafts, marked "Sample"
  * below. Check them before the site goes live.
  */
-export type FeatureIcon = "adhesion" | "strength" | "smooth" | "durable" | "light" | "colour" | "size";
+export type ProductOptions = {
+  /** photo is the gallery picture that shows this colour, counted from 0. The first colour starts selected. */
+  colours: { name: string; swatch: string; photo?: number }[];
+  /** One row of sizes each. selected is the one that starts selected. */
+  sizes: { label: string; values: string[]; selected: string }[];
+};
 
 export type Product = {
   slug: string;
@@ -19,17 +24,18 @@ export type Product = {
   /** Short text on the listing card. */
   summary: string;
   image: { src: string; width: number; height: number; className: string; tapeModel?: TapeModel; rollModel?: RollModel; pieces?: PieceEffect };
-  /** Page heading and breadcrumb, when they differ from the name. */
+  /** Heading in the details, when it differs from the name. */
   title?: string;
-  crumb?: string;
+  /** The "Available Colours" and "Available Sizes" box. Leave out until they are confirmed. */
+  options?: ProductOptions;
   intro: string;
   /** Square photos. The first one opens. thumb is an optional smaller view for the strip. */
   gallery: { src: string; alt: string; thumb?: string }[];
   specifications: { parameter: string; details: string }[];
-  features: { icon: FeatureIcon; label: string }[];
+  features: string[];
   benefits: string[];
   applications: { label: string; image: string }[];
-  description: { text: string; image: string; alt: string };
+  description: string;
 };
 
 export type ProductDivision = {
@@ -64,7 +70,11 @@ const stationeryUses = [
   { label: "Bulk Supply", image: `${photos}/warehousing.webp` },
 ];
 
-export const factoryPhoto = `${photos}/factory.webp`;
+/** Hero photos: the tapes open the products page and the hardware division. */
+export const heroPhotos: Record<Division, { src: string; alt: string }> = {
+  hardware: { src: `${photos}/hero-tapes.webp`, alt: "Clear, brown and yellow adhesive tape rolls with folders, notebooks and pens on a desk" },
+  stationery: { src: `${photos}/hero-stationery.webp`, alt: "Keypad, folders, notebooks, glue sticks, rubber bands and clear tape on a desk" },
+};
 
 const surfaceTape = { src: "/images/product-third-new.png", width: 372, height: 241, className: "ab-tape-surface", tapeModel: "blue" } as const;
 
@@ -89,8 +99,23 @@ export const productDivisions: ProductDivision[] = [
         summary: "Strong and reliable packaging and sealing solutions",
         image: { src: "/images/about-page/bopp-tape.webp", width: 588, height: 395, className: "ab-tape-bopp", tapeModel: "packing" },
         title: "BOPP Self-Adhesive Packaging Tape",
-        crumb: "BOPP Self-Adhesive Tape",
-        intro: "Engineered from biaxially oriented polypropylene film with high-tack acrylic or hot-melt adhesive, Kansuee BOPP Packaging Tape delivers dependable carton sealing, clean unwinding, and reliable strength for industrial and commercial dispatch.",
+        options: {
+          colours: [
+            { name: "Transparent", swatch: "linear-gradient(135deg, #ffffff, #eef1ef)", photo: 1 },
+            { name: "Brown", swatch: "#a67b5b", photo: 2 },
+            { name: "Yellow", swatch: "#ffd500", photo: 3 },
+            { name: "Red", swatch: "#d92d20" },
+            { name: "Blue", swatch: "#1d4ed8" },
+            { name: "Green", swatch: "#00a651" },
+            { name: "Black", swatch: "#181a18" },
+            { name: "White", swatch: "#ffffff" },
+          ],
+          sizes: [
+            { label: "Width", values: ["12 mm", "24 mm", "36 mm", "48 mm", "72 mm"], selected: "48 mm" },
+            { label: "Length", values: ["50 m", "65 m", "100 m", "650 m (Jumbo)"], selected: "650 m (Jumbo)" },
+          ],
+        },
+        intro: "Premium-quality BOPP adhesive tape manufactured using quality raw materials and specially formulated adhesive to deliver high initial stickiness, strong bonding and reliable carton sealing. Suitable for industrial, commercial and everyday packaging applications.",
         gallery: [
           { src: `${photos}/bopp-main.webp`, alt: "Transparent, brown and yellow BOPP tape rolls" },
           { src: `${photos}/bopp-clear.webp`, alt: "Transparent BOPP tape roll", thumb: `${photos}/bopp-thumb-clear.webp` },
@@ -98,30 +123,24 @@ export const productDivisions: ProductDivision[] = [
           { src: `${photos}/bopp-yellow.webp`, alt: "Yellow BOPP tape roll", thumb: `${photos}/bopp-thumb-yellow.webp` },
         ],
         specifications: [
-          { parameter: "Material", details: "Biaxially Oriented Polypropylene (BOPP)" },
-          { parameter: "Adhesive Type", details: "Acrylic / Hot Melt" },
-          { parameter: "Colour", details: "Transparent, Brown, Yellow (Custom colours available)" },
-          { parameter: "Width", details: "12 mm – 72 mm (Customizable)" },
-          { parameter: "Length", details: "40 m – 1000 m (Customizable)" },
-          { parameter: "Thickness", details: "38 – 50 Micron (Customizable)" },
+          { parameter: "Base Material", details: "BOPP Film" },
+          { parameter: "Adhesive Type", details: "Acrylic-based / Hot Melt" },
+          { parameter: "Thickness", details: "38–55 Microns" },
+          { parameter: "Width", details: "12, 24, 36, 48, 72 mm" },
+          { parameter: "Length", details: "50m, 65m, 100m, 650m Jumbo" },
+          { parameter: "Colours", details: "Transparent, Brown, Yellow, Red, Blue, Green, Black, White" },
+          { parameter: "Printing", details: "Custom Logo Printing Available" },
+          { parameter: "Application", details: "Manual & Automatic Dispensers" },
         ],
-        features: [
-          { icon: "adhesion", label: "Strong Adhesion" },
-          { icon: "strength", label: "High Tensile Strength" },
-          { icon: "smooth", label: "Smooth Application" },
-          { icon: "durable", label: "Durable Quality" },
-        ],
-        benefits: ["Secure carton sealing.", "Protects products during transportation.", "Easy to apply.", "Reliable packaging performance."],
+        features: ["Strong Adhesive Bonding", "High Initial Stickiness", "High Tensile Strength", "Smooth & Easy Unwinding", "Moisture Resistant", "Multiple Sizes & Colours"],
+        benefits: ["Secure Carton and Parcel Sealing", "Reliable Bonding for Packaging", "Helps Protect Packages During Storage", "Suitable for Manual and Machine Packing", "Custom Printed Options for Brand Identification"],
         applications: [
-          { label: "Carton Sealing", image: `${photos}/carton-sealing.webp` },
-          { label: "Warehousing", image: `${photos}/warehousing.webp` },
-          { label: "Shipping & Logistics", image: `${photos}/shipping-logistics.webp` },
+          { label: "Carton Box Packing", image: `${photos}/carton-sealing.webp` },
+          { label: "Warehousing & Logistics", image: `${photos}/warehousing.webp` },
+          { label: "E-commerce Packaging", image: `${photos}/ecommerce-packaging.webp` },
+          { label: "Stationery & Crafting", image: `${photos}/stationery-crafting.webp` },
         ],
-        description: {
-          text: "BOPP Self-Adhesive Packaging Tape is manufactured from high-clarity biaxially oriented polypropylene film coated with a consistent, pressure-sensitive acrylic or hot-melt adhesive. Designed to resist tearing, splitting, and moisture exposure, it maintains firm holding power across manual dispensers and automated carton-sealing lines in manufacturing plants, warehouses, and distribution centres.",
-          image: `${photos}/bopp-roll.webp`,
-          alt: "Single roll of transparent BOPP tape",
-        },
+        description: "Kansuee BOPP Self-Adhesive Packaging Tape is engineered from biaxially oriented polypropylene film coated with a specially formulated acrylic or hot-melt adhesive. It delivers reliable initial tack, consistent tensile strength, and clean unwinding across manual dispensers and automated carton-sealing lines. Available in transparent, brown, coloured, and custom-printed finishes to support industrial logistics, warehousing, e-commerce fulfillment, and everyday commercial packaging.",
       },
       {
         slug: "masking-tapes",
@@ -137,19 +156,10 @@ export const productDivisions: ProductDivision[] = [
           { parameter: "Colour", details: "Natural cream" },
           ...customSizes,
         ],
-        features: [
-          { icon: "adhesion", label: "Reliable Holding" },
-          { icon: "smooth", label: "Smooth Application" },
-          { icon: "light", label: "Easy Removal" },
-          { icon: "durable", label: "Consistent Quality" },
-        ],
+        features: ["Reliable Holding", "Smooth Application", "Easy Removal", "Consistent Quality"],
         benefits: ["Clean, sharp edges.", "Easy to apply and remove.", "Suitable for temporary holding.", "Useful across many jobs."],
         applications: industrialUses,
-        description: {
-          text: "Kansuee Masking Tape is a versatile paper tape for painting, finishing, labelling and temporary holding. It tears by hand, follows the surface it is applied to, and is made to come away cleanly. Our team can discuss the right width and length with you.",
-          image: `${photos}/masking-tapes-description.webp`,
-          alt: "Two rolls of masking tape",
-        },
+        description: "Kansuee Masking Tape is a versatile paper tape for painting, finishing, labelling and temporary holding. It tears by hand, follows the surface it is applied to, and is made to come away cleanly. Our team can discuss the right width and length with you.",
       },
       {
         slug: "surface-protection-tapes",
@@ -165,19 +175,10 @@ export const productDivisions: ProductDivision[] = [
           { parameter: "Colour", details: "Blue" },
           ...customSizes,
         ],
-        features: [
-          { icon: "durable", label: "Surface Protection" },
-          { icon: "adhesion", label: "Secure Hold" },
-          { icon: "smooth", label: "Smooth Application" },
-          { icon: "light", label: "Easy Removal" },
-        ],
+        features: ["Surface Protection", "Secure Hold", "Smooth Application", "Easy Removal"],
         benefits: ["Protects against scratches.", "Keeps dust away from finished surfaces.", "Helps prevent damage in transit.", "Easy to apply."],
         applications: industrialUses,
-        description: {
-          text: "Kansuee Surface Protection Tape is a film tape that covers finished surfaces during production, storage and transport. It helps keep scratches, dust and handling marks away until the product is ready to use. Our team can discuss the right width and length with you.",
-          image: `${photos}/surface-protection-tapes-description.webp`,
-          alt: "Two rolls of blue surface protection tape",
-        },
+        description: "Kansuee Surface Protection Tape is a film tape that covers finished surfaces during production, storage and transport. It helps keep scratches, dust and handling marks away until the product is ready to use. Our team can discuss the right width and length with you.",
       },
       {
         slug: "double-sided-tapes",
@@ -193,19 +194,10 @@ export const productDivisions: ProductDivision[] = [
           { parameter: "Colour", details: "White tape, yellow liner" },
           ...customSizes,
         ],
-        features: [
-          { icon: "adhesion", label: "Two-Sided Bonding" },
-          { icon: "strength", label: "Dependable Hold" },
-          { icon: "smooth", label: "Neat Finish" },
-          { icon: "durable", label: "Consistent Quality" },
-        ],
+        features: ["Two-Sided Bonding", "Dependable Hold", "Neat Finish", "Consistent Quality"],
         benefits: ["Joins two surfaces neatly.", "No visible tape on the finished side.", "Easy to position and apply.", "Suitable for many materials."],
         applications: industrialUses,
-        description: {
-          text: "Kansuee Double-Sided Tape carries adhesive on both faces, protected by a release liner until it is needed. It is used for mounting, joining and assembly work where a clean finish matters. Our team can discuss the right width and length with you.",
-          image: `${photos}/double-sided-tapes-description.webp`,
-          alt: "Roll of double-sided tape with its liner lifted",
-        },
+        description: "Kansuee Double-Sided Tape carries adhesive on both faces, protected by a release liner until it is needed. It is used for mounting, joining and assembly work where a clean finish matters. Our team can discuss the right width and length with you.",
       },
       {
         slug: "other-adhesive-tape-products",
@@ -221,19 +213,10 @@ export const productDivisions: ProductDivision[] = [
           { parameter: "Colour", details: "Clear, brown, white, silver and colours" },
           ...customSizes,
         ],
-        features: [
-          { icon: "strength", label: "Wide Range" },
-          { icon: "adhesion", label: "Reliable Adhesion" },
-          { icon: "colour", label: "Choice of Colours" },
-          { icon: "durable", label: "Consistent Quality" },
-        ],
+        features: ["Wide Range", "Reliable Adhesion", "Choice of Colours", "Consistent Quality"],
         benefits: ["One supplier for many tapes.", "Options for different surfaces.", "Suitable for industrial and everyday use.", "Help choosing the right tape."],
         applications: industrialUses,
-        description: {
-          text: "This range brings together Kansuee tapes for more specific needs, from aluminium foil tape to coloured electrical tape. Tell us about the surface, the job and the quantity, and our team will help you choose a suitable tape.",
-          image: `${photos}/other-adhesive-tape-products-description.webp`,
-          alt: "Group of different adhesive tape rolls",
-        },
+        description: "This range brings together Kansuee tapes for more specific needs, from aluminium foil tape to coloured electrical tape. Tell us about the surface, the job and the quantity, and our team will help you choose a suitable tape.",
       },
     ],
   },
@@ -267,19 +250,10 @@ export const productDivisions: ProductDivision[] = [
           { parameter: "Packing", details: "Available on request" },
           { parameter: "Bulk Orders", details: "Welcome" },
         ],
-        features: [
-          { icon: "smooth", label: "Clear Layout" },
-          { icon: "light", label: "Lightweight" },
-          { icon: "size", label: "Compact Size" },
-          { icon: "durable", label: "Everyday Use" },
-        ],
+        features: ["Clear Layout", "Lightweight", "Compact Size", "Everyday Use"],
         benefits: ["Easy to read.", "Suitable for everyday work.", "Easy to handle and store.", "Available for bulk orders."],
         applications: stationeryUses,
-        description: {
-          text: "Kansuee Keypads are part of our everyday stationery range for offices, schools and institutions. The keys are clearly marked, with letters, numbers and common functions in a familiar layout. Contact our team for sizes, packing and bulk orders.",
-          image: `${photos}/keypads-description.webp`,
-          alt: "White keypad",
-        },
+        description: "Kansuee Keypads are part of our everyday stationery range for offices, schools and institutions. The keys are clearly marked, with letters, numbers and common functions in a familiar layout. Contact our team for sizes, packing and bulk orders.",
       },
       {
         slug: "notebook-covers",
@@ -297,19 +271,10 @@ export const productDivisions: ProductDivision[] = [
           { parameter: "Packing", details: "Available on request" },
           { parameter: "Bulk Orders", details: "Welcome" },
         ],
-        features: [
-          { icon: "durable", label: "Protects Covers" },
-          { icon: "smooth", label: "Easy to Wrap" },
-          { icon: "colour", label: "Bright Colour" },
-          { icon: "size", label: "Cut to Size" },
-        ],
+        features: ["Protects Covers", "Easy to Wrap", "Bright Colour", "Cut to Size"],
         benefits: ["Helps keep notebooks clean.", "Easy to cut and wrap.", "Gives books a uniform look.", "Available for bulk orders."],
         applications: stationeryUses,
-        description: {
-          text: "Kansuee Notebook Covers are supplied in rolls, so they can be cut to suit different notebooks and books. They help protect covers from everyday handling in schools, offices and institutions. Contact our team for sizes, colours and bulk orders.",
-          image: `${photos}/notebook-covers-description.webp`,
-          alt: "Five orange notebook cover rolls",
-        },
+        description: "Kansuee Notebook Covers are supplied in rolls, so they can be cut to suit different notebooks and books. They help protect covers from everyday handling in schools, offices and institutions. Contact our team for sizes, colours and bulk orders.",
       },
       {
         slug: "rubber-bands",
@@ -327,19 +292,10 @@ export const productDivisions: ProductDivision[] = [
           { parameter: "Other Packs", details: "Available on request" },
           { parameter: "Bulk Orders", details: "Welcome" },
         ],
-        features: [
-          { icon: "strength", label: "Good Stretch" },
-          { icon: "adhesion", label: "Secure Hold" },
-          { icon: "colour", label: "Assorted Colours" },
-          { icon: "durable", label: "Everyday Use" },
-        ],
+        features: ["Good Stretch", "Secure Hold", "Assorted Colours", "Everyday Use"],
         benefits: ["Keeps items bundled together.", "Easy to sort by colour.", "Quick to use and remove.", "Available for bulk orders."],
         applications: stationeryUses,
-        description: {
-          text: "Kansuee Rubber Bands suit everyday bundling and sorting, from papers and files to small items. The assorted colours make it easy to group things at a glance. Contact our team for other pack sizes and bulk orders.",
-          image: `${photos}/rubber-bands-description.webp`,
-          alt: "Pack of coloured rubber bands",
-        },
+        description: "Kansuee Rubber Bands suit everyday bundling and sorting, from papers and files to small items. The assorted colours make it easy to group things at a glance. Contact our team for other pack sizes and bulk orders.",
       },
       {
         slug: "other-stationery-products",
@@ -357,19 +313,10 @@ export const productDivisions: ProductDivision[] = [
           { parameter: "Packing", details: "Available on request" },
           { parameter: "Bulk Orders", details: "Welcome" },
         ],
-        features: [
-          { icon: "strength", label: "Wide Range" },
-          { icon: "smooth", label: "Everyday Use" },
-          { icon: "colour", label: "Choice of Colours" },
-          { icon: "durable", label: "Consistent Quality" },
-        ],
+        features: ["Wide Range", "Everyday Use", "Choice of Colours", "Consistent Quality"],
         benefits: ["Everyday essentials in one place.", "Suitable for desks and classrooms.", "Practical for administrative work.", "Available for bulk orders."],
         applications: stationeryUses,
-        description: {
-          text: "This range covers practical stationery for desk, classroom and administrative work, including notebooks, document folders, sticky notes and desk accessories. Tell us what your office, school or institution needs, and our team will help with products and quantities.",
-          image: `${photos}/other-stationery-products-description.webp`,
-          alt: "Notebooks, document folders and rubber bands",
-        },
+        description: "This range covers practical stationery for desk, classroom and administrative work, including notebooks, document folders, sticky notes and desk accessories. Tell us what your office, school or institution needs, and our team will help with products and quantities.",
       },
     ],
   },

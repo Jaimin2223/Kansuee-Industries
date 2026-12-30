@@ -4,20 +4,23 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { whatsappLink } from "@/data/products";
-import { checkContact, checkContactField, contactFields, contactLimits, emptyContact, trimContact, type ContactErrors, type ContactField, type ContactValues } from "@/lib/contact-form";
+import { checkContact, checkContactField, contactFields, contactLimits, emptyContact, fullPhone, trimContact, type ContactErrors, type ContactField, type ContactValues } from "@/lib/contact-form";
+import { CountryCode } from "./country-code";
 import { easeOut, useReducedMotion } from "./site-shell";
 
 type Status = "idle" | "sending" | "sent" | "failed";
 
-const inputs: { field: Exclude<ContactField, "message">; label: string; required?: boolean; type: string; autoComplete: string; inputMode?: "email" | "tel" }[] = [
+const inputs: { field: Exclude<ContactField, "message" | "country">; label: string; required?: boolean; type: string; autoComplete: string; inputMode?: "email" | "tel" }[] = [
   { field: "name", label: "Full Name", required: true, type: "text", autoComplete: "name" },
   { field: "company", label: "Company Name", type: "text", autoComplete: "organization" },
   { field: "email", label: "Email Address", required: true, type: "email", autoComplete: "email", inputMode: "email" },
-  { field: "phone", label: "Phone Number", required: true, type: "tel", autoComplete: "tel", inputMode: "tel" },
+  { field: "phone", label: "Phone Number", required: true, type: "tel", autoComplete: "tel-national", inputMode: "tel" },
 ];
 
-const asMessage = ({ name, company, email, phone, message }: ContactValues) =>
-  ["Hello Kansuee, I have an enquiry.", `Name: ${name}`, company && `Company: ${company}`, `Email: ${email}`, `Phone: ${phone}`, `Message: ${message}`].filter(Boolean).join("\n");
+const asMessage = (values: ContactValues) => {
+  const { name, company, email, message } = values;
+  return ["Hello Kansuee, I have an enquiry.", `Name: ${name}`, company && `Company: ${company}`, `Email: ${email}`, `Phone: ${fullPhone(values)}`, `Message: ${message}`].filter(Boolean).join("\n");
+};
 
 export function ContactForm() {
   const reduce = useReducedMotion();
@@ -30,13 +33,20 @@ export function ContactForm() {
   function change(field: ContactField, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
     // A shown error follows the correction and leaves once the value is valid.
-    if (errors[field]) setErrors((current) => ({ ...current, [field]: checkContactField(field, value) }));
+    if (errors[field]) setErrors((current) => ({ ...current, [field]: checkContactField(field, value, values.country) }));
+    if (status === "sent" || status === "failed") setStatus("idle");
+  }
+
+  function chooseCountry(country: string) {
+    setValues((current) => ({ ...current, country }));
+    // The same number can be right for one country and wrong for another.
+    if (errors.phone) setErrors((current) => ({ ...current, phone: checkContactField("phone", values.phone, country) }));
     if (status === "sent" || status === "failed") setStatus("idle");
   }
 
   function leave(field: ContactField) {
     // Empty fields wait for the submit, so tabbing through shows no errors.
-    if (values[field].trim()) setErrors((current) => ({ ...current, [field]: checkContactField(field, values[field]) }));
+    if (values[field].trim()) setErrors((current) => ({ ...current, [field]: checkContactField(field, values[field], values.country) }));
   }
 
   function show(found: ContactErrors) {
@@ -114,12 +124,15 @@ export function ContactForm() {
     <form ref={formRef} className="ct-form" noValidate onSubmit={submit} aria-busy={sending}>
       <div className="ct-fields">
         {inputs.map(({ field, label, required, ...input }) => (
-          <div key={field}>
-            <div className="ct-field">
-              <input {...control(field, required)} {...input} placeholder=" " onChange={(event) => change(field, event.target.value)} />
-              <label htmlFor={`contact-${field}`}>{label}{required && " *"}</label>
+          <div key={field} className={field === "phone" ? "ct-phone" : undefined}>
+            {field === "phone" && <CountryCode value={values.country} disabled={sending} onChange={chooseCountry} />}
+            <div>
+              <div className="ct-field">
+                <input {...control(field, required)} {...input} placeholder=" " onChange={(event) => change(field, event.target.value)} />
+                <label htmlFor={`contact-${field}`}>{label}{required && " *"}</label>
+              </div>
+              {error(field)}
             </div>
-            {error(field)}
           </div>
         ))}
         <div className="ct-wide">
