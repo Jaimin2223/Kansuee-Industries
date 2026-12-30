@@ -1,0 +1,645 @@
+/* Supply network map: the "Our Reach" section of the homepage. */
+.sm {
+  --sm-green: #005438;
+  position: relative;
+  min-width: 0;
+}
+
+/* Phones only: names to tap, because the labels do not fit on the map. */
+.sm-list {
+  display: none;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.sm-list button {
+  min-height: 2.5rem;
+  padding-inline: 1rem;
+  border: 1px solid #d4e6da;
+  border-radius: 999px;
+  background: #f2f8f4;
+  color: #174631;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+}
+
+.sm-list button:hover {
+  border-color: var(--sm-green);
+}
+
+.sm-list button[aria-pressed="true"] {
+  border-color: var(--sm-green);
+  background: var(--sm-green);
+  color: #fff;
+}
+
+.sm button:focus-visible,
+.sm a:focus-visible {
+  outline: 2px solid var(--sm-green);
+  outline-offset: 3px;
+}
+
+.sm-map {
+  position: relative;
+  aspect-ratio: 1000 / 491;
+}
+
+.sm-land,
+.sm-routes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The Google map. Pins, routes and popups sit in a layer that Google moves with it. */
+.sm-map[data-google="true"] {
+  --sm-stroke: 1.2;
+  aspect-ratio: 1000 / 560;
+  overflow: hidden;
+  border: 1px solid #e4ece6;
+  border-radius: 20px;
+  background: #aadaff;
+}
+
+.sm-google {
+  width: 100%;
+  height: 100%;
+}
+
+.sm-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #424b46;
+  font-family: var(--font-manrope), sans-serif;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.sm-layer .sm-routes {
+  width: 1px;
+  height: 1px;
+}
+
+.sm-layer .sm-popup-area {
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  aspect-ratio: auto;
+}
+
+/* Routes: a faint line, dots flowing out of Ahmedabad, and one bright dot leading the way. */
+.sm-routes {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.sm-routes path {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.sm-routes g {
+  transition: opacity 0.4s ease;
+}
+
+.sm-routes g[data-state="off"] {
+  opacity: 0.22;
+}
+
+.sm-line {
+  stroke: rgba(0, 85, 47, 0.28);
+  stroke-width: calc(1.1 * var(--sm-stroke, 1));
+}
+
+.sm-dots {
+  stroke: #005438;
+  stroke-width: calc(3.6 * var(--sm-stroke, 1));
+  stroke-dasharray: 0.01 9.99;
+  stroke-dashoffset: 10;
+  transition: stroke-width 0.4s ease;
+}
+
+.sm-traveller {
+  stroke: #fdcb08;
+  stroke-width: calc(7.5 * var(--sm-stroke, 1));
+  stroke-dasharray: 0.01 99.99;
+  opacity: 0;
+}
+
+.sm-routes g[data-state="on"] .sm-dots {
+  stroke-width: calc(4.8 * var(--sm-stroke, 1));
+}
+
+.sm-map[data-moving="true"] .sm-dots {
+  animation: sm-flow 0.6s linear infinite;
+}
+
+.sm-map[data-moving="true"] .sm-traveller {
+  opacity: 1;
+  animation: sm-travel var(--seconds) linear infinite;
+}
+
+.sm-routes g[data-state="on"] .sm-traveller {
+  stroke-width: calc(10 * var(--sm-stroke, 1));
+}
+
+@keyframes sm-flow {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes sm-travel {
+  to { stroke-dashoffset: -100; }
+}
+
+/* Pins stand on their coordinates. */
+.sm-pin {
+  position: absolute;
+  top: calc(var(--y) - 41px);
+  left: calc(var(--x) - 17px);
+  z-index: 1;
+  display: grid;
+  width: 34px;
+  height: 41px;
+  justify-items: center;
+  color: #fdcb08;
+  cursor: pointer;
+}
+
+.sm-pin-base {
+  z-index: 2;
+  color: #006b3f;
+}
+
+.sm-pin[aria-pressed="true"],
+.sm-pin:hover {
+  z-index: 3;
+}
+
+.sm-pin > svg {
+  grid-area: 1 / 1;
+}
+
+.sm-pin > svg:first-of-type {
+  position: relative;
+  width: 27px;
+  align-self: end;
+  fill: currentColor;
+  filter: drop-shadow(0 3px 4px rgba(10, 50, 30, 0.28));
+  transform-origin: 50% 100%;
+  transition: scale 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s ease;
+}
+
+.sm-pin circle {
+  fill: #fff;
+}
+
+.sm-pin-base > svg:first-of-type {
+  width: 38px;
+}
+
+.sm-pin-base > svg:last-of-type {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  margin-top: 5px;
+  color: #fff;
+  transition: translate 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sm-pin:hover > svg:first-of-type {
+  scale: 1.16;
+}
+
+.sm-pin-base:hover > svg:last-of-type {
+  translate: 0 -4px;
+}
+
+.sm-pin:not(.sm-pin-base)[aria-pressed="true"] > svg:first-of-type {
+  scale: 1.3;
+}
+
+.sm-pin[aria-pressed="true"] circle {
+  fill: var(--sm-green);
+}
+
+.sm-pulse {
+  position: absolute;
+  bottom: -11px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(253, 203, 8, 0.65);
+  opacity: 0;
+}
+
+.sm-pin-base .sm-pulse {
+  background: rgba(0, 107, 63, 0.5);
+}
+
+.sm-map[data-moving="true"] .sm-pulse {
+  animation: sm-pulse 2.6s ease-out infinite;
+}
+
+.sm-map[data-moving="true"] .sm-pin:nth-of-type(even) .sm-pulse {
+  animation-delay: -1.3s;
+}
+
+@keyframes sm-pulse {
+  from { opacity: 0.9; scale: 0.3; }
+  to { opacity: 0; scale: 2; }
+}
+
+.sm-tag {
+  position: absolute;
+  top: calc(100% + 7px);
+  padding: 0.3125rem 0.625rem;
+  border: 1px solid #dce7df;
+  border-radius: 6px;
+  background: #fff;
+  color: #59615c;
+  font-family: var(--font-manrope), sans-serif;
+  font-size: 11.5px;
+  line-height: 1.35;
+  text-align: center;
+  white-space: nowrap;
+  transition: opacity 0.3s ease;
+}
+
+.sm-tag b {
+  display: block;
+  color: #174631;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sm-pin-base .sm-tag {
+  top: auto;
+  bottom: calc(100% + 14px);
+  left: 50%;
+  padding: 0.625rem 1.75rem 0.625rem 1rem;
+  border-color: transparent;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(14, 52, 32, 0.16);
+  font-size: 13.5px;
+  text-align: left;
+  translate: -28% 0; /* Clears the Middle East pin. */
+}
+
+.sm-pin-base .sm-tag b {
+  color: #1a211d;
+  font-size: 15.5px;
+}
+
+.sm-pin-base .sm-tag::after {
+  position: absolute;
+  bottom: -5px;
+  left: calc(28% - 6px);
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  content: "";
+  rotate: 45deg;
+}
+
+.sm-tag[data-hidden="true"] {
+  opacity: 0;
+}
+
+.sm-pin[data-state="off"] .sm-tag b {
+  color: #6f7d75;
+}
+
+/* Each popup is held by the point on its edge that faces the pin. */
+.sm-popup-area {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+  aspect-ratio: 1000 / 491;
+  pointer-events: none;
+}
+
+.sm-popup {
+  position: absolute;
+  left: var(--x);
+  width: 288px;
+  padding: 1rem 1.125rem 1.0625rem;
+  border: 1px solid #dfeae3;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 14px 34px rgba(14, 52, 32, 0.18);
+  color: #4c5751;
+  font-size: 13px;
+  line-height: 1.5;
+  pointer-events: auto;
+  translate: calc(-1 * var(--align)) 0;
+}
+
+.sm-popup[data-side="above"] {
+  bottom: calc(100% - var(--y) + 56px);
+}
+
+.sm-popup[data-side="below"] {
+  top: calc(var(--y) + 18px);
+}
+
+.sm-popup[data-side="left"] {
+  top: var(--y);
+  right: calc(100% - var(--x) + 26px);
+  left: auto;
+  translate: 0 calc(-1 * var(--align) - 18px);
+}
+
+.sm-popup[data-base="true"] {
+  width: 330px;
+}
+
+.sm-popup::after {
+  position: absolute;
+  left: calc(var(--align) - 7px);
+  width: 14px;
+  height: 14px;
+  border: solid #dfeae3;
+  background: #fff;
+  content: "";
+  rotate: 45deg;
+}
+
+.sm-popup[data-side="above"]::after {
+  bottom: -8px;
+  border-width: 0 1px 1px 0;
+}
+
+.sm-popup[data-side="below"]::after {
+  top: -8px;
+  border-width: 1px 0 0 1px;
+}
+
+.sm-popup[data-side="left"]::after {
+  top: calc(var(--align) + 11px);
+  right: -8px;
+  left: auto;
+  border-width: 1px 1px 0 0;
+}
+
+.sm .sm-popup h3 {
+  padding-right: 2rem;
+  color: #141a17;
+  font-family: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.sm-popup dl {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.625rem;
+}
+
+.sm-popup dl > div {
+  display: grid;
+  grid-template-columns: 6.75rem 1fr;
+  gap: 0.5rem;
+}
+
+.sm-popup dt {
+  white-space: nowrap;
+  color: #66716b;
+}
+
+.sm-popup dd,
+.sm-popup b {
+  color: #1e2a24;
+  font-weight: 600;
+}
+
+.sm-popup b {
+  display: block;
+}
+
+.sm-popup .sm-kind {
+  margin-bottom: 0.5rem;
+  color: #0a7a45;
+  font-weight: 500;
+}
+
+.sm-popup a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.625rem;
+  color: var(--sm-green);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+.sm-popup a:hover {
+  text-decoration: underline;
+}
+
+.sm-popup a svg {
+  width: 14px;
+  height: 14px;
+}
+
+.sm-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 999px;
+  color: #59655f;
+  cursor: pointer;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.sm-close:hover {
+  background: #e8f3ec;
+  color: var(--sm-green);
+}
+
+.sm-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 1.75rem;
+  margin-top: 1.5rem;
+  font-size: 13px;
+}
+
+.sm-legend span {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.sm-legend i {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border-radius: 999px;
+  background: #fdcb08;
+  color: #1a211d;
+}
+
+.sm-legend .sm-key-base {
+  background: #006b3f;
+  color: #fff;
+}
+
+.sm-legend i svg {
+  width: 11px;
+  height: 13px;
+}
+
+.sm-legend small {
+  margin-left: auto;
+  color: #66716b;
+  font-size: 12px;
+}
+
+/* Small screens: the details open under the map, where nothing cuts them off. */
+@media (max-width: 1199px) {
+  .sm-popup-area {
+    position: static;
+    min-height: 11rem;
+    margin-top: 1.25rem;
+    aspect-ratio: auto;
+  }
+
+  .sm-popup-area:empty {
+    min-height: 0;
+    margin-top: 0;
+  }
+
+  .sm .sm-popup[data-side] {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    font-size: 14px;
+    translate: none;
+  }
+
+  .sm-popup::after {
+    display: none;
+  }
+
+  .sm-popup dl > div {
+    grid-template-columns: 7.75rem 1fr;
+  }
+
+  .sm {
+    align-self: start; /* The map stays put when the details open. */
+  }
+
+  .sm-map {
+    --sm-stroke: 1.25;
+  }
+
+  .sm-tag {
+    font-size: 0; /* Name only. */
+  }
+
+  .sm-tag b {
+    font-size: 11.5px;
+  }
+
+  .sm-pin-base .sm-tag {
+    padding: 0.5rem 0.875rem;
+  }
+
+  .sm-pin-base .sm-tag b {
+    font-size: 13.5px;
+  }
+}
+
+/* Phones: the list carries the names. */
+@media (max-width: 767px) {
+  .sm-list {
+    display: flex;
+  }
+
+  .sm-map {
+    --sm-stroke: 1.9;
+    margin-inline: -0.5rem;
+  }
+
+  .sm-map[data-google="true"] {
+    --sm-stroke: 1;
+    aspect-ratio: 1;
+    margin-inline: 0;
+    border-radius: 16px;
+  }
+
+  .sm-dots {
+    stroke-dasharray: 0.01 15.99;
+    stroke-dashoffset: 16;
+  }
+
+  .sm-layer .sm-dots {
+    stroke-dasharray: 0.01 7.99;
+    stroke-dashoffset: 8;
+  }
+
+  .sm-tag {
+    display: none;
+  }
+
+  .sm-pin {
+    top: calc(var(--y) - 34px);
+    left: calc(var(--x) - 15px);
+    width: 30px;
+    height: 34px;
+  }
+
+  .sm-pin > svg:first-of-type {
+    width: 18px;
+  }
+
+  .sm-pin-base > svg:first-of-type {
+    width: 25px;
+  }
+
+  .sm-pin-base > svg:last-of-type {
+    width: 9px;
+    height: 9px;
+    margin-top: 7px;
+  }
+
+  .sm-close {
+    width: 2.75rem;
+    height: 2.75rem;
+    top: 0.25rem;
+    right: 0.25rem;
+  }
+
+  .sm-list button {
+    min-height: 2.75rem;
+  }
+
+  .sm-legend small {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-map .sm-dots,
+  .sm-map .sm-traveller,
+  .sm-map .sm-pulse {
+    animation: none !important;
+  }
+}

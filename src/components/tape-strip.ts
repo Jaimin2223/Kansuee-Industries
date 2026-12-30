@@ -3,7 +3,7 @@ import * as THREE from "three";
 // The length of tape a roll pays out while its card is hovered. It lies flat
 // behind the rolls and ends in a torn, zigzag edge.
 
-export type StripLook = { colour: string; edge: string; sheen: number; seam?: boolean };
+export type StripLook = { colour: string; edge: string; sheen: number; seam?: boolean; /** Cut straight instead of torn. */ straight?: boolean };
 
 const COLUMNS = 24;
 const TEETH = 9;
@@ -64,6 +64,7 @@ export function buildStrip(look: StripLook, height: number, direction: 1 | -1) {
   mesh.frustumCulled = false;
   mesh.visible = false;
   const tooth = height / TEETH / 2;
+  const bite = look.straight ? 0 : tooth;
 
   return {
     mesh,
@@ -76,7 +77,7 @@ export function buildStrip(look: StripLook, height: number, direction: 1 | -1) {
         const lift = loose * height * 0.5 * along ** 4;
         for (let r = 0; r <= ROWS; r++) {
           const k = c * (ROWS + 1) + r;
-          const x = along * length - (c === COLUMNS && r % 2 ? tooth : 0);
+          const x = along * length - (c === COLUMNS && r % 2 ? bite : 0);
           position.setXYZ(k, x * direction, (r / ROWS - 0.5) * height, lift);
           // Measured from the torn end, so the print travels out with the tape.
           uv.setXY(k, (length - x) / (height * 4), r / ROWS);

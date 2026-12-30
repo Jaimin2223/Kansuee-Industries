@@ -1,0 +1,530 @@
+/* Contact page. --u is one pixel of the 1723px design (see about-us.css). */
+.ct {
+  --ct-green: #00552f;
+  --ct-red: #c62828;
+}
+
+.pd-hero.ct-hero .ab-hero-copy {
+  bottom: calc(117 * var(--u));
+}
+
+.pd-hero.ct-hero .ab-hero-text {
+  max-width: calc(490 * var(--u));
+  font-size: max(13px, 16.4 * var(--u));
+  line-height: 1.48;
+}
+
+.ct-grid {
+  display: grid;
+  width: min(100% - 178 * var(--u), 1545 * var(--u));
+  grid-template-columns: 350fr 713fr 386fr;
+  align-items: start;
+  gap: calc(48 * var(--u));
+  margin-inline: auto;
+  padding-block: calc(98 * var(--u)) calc(99 * var(--u));
+  color: #424b46;
+  font-size: max(13.5px, 16 * var(--u));
+  line-height: 1.625;
+}
+
+.ct-card {
+  border: 1px solid #e4f0e8;
+  border-radius: calc(20 * var(--u));
+  background: #f2f8f4;
+}
+
+.ct .ct-card h2 {
+  color: #141a17;
+  font-family: inherit;
+  font-size: max(15px, 17.7 * var(--u));
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.ct-icon {
+  display: grid;
+  width: calc(53 * var(--u));
+  height: calc(53 * var(--u));
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 999px;
+  background: #e1f1e7;
+  color: var(--ct-green);
+  transition: background-color 0.35s ease, color 0.35s ease, scale 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ct-icon svg {
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
+}
+
+/* Contact details */
+.ct-details {
+  padding: calc(35 * var(--u)) calc(20 * var(--u)) calc(33 * var(--u)) calc(33 * var(--u));
+}
+
+.ct-details ul {
+  display: grid;
+  gap: calc(31 * var(--u));
+}
+
+.ct-details li {
+  display: flex;
+  gap: calc(19 * var(--u));
+}
+
+.ct-details li:hover .ct-icon,
+.ct-visit:hover .ct-icon {
+  background: var(--ct-green);
+  color: #fff;
+  scale: 1.06;
+}
+
+.ct-details p {
+  margin-top: calc(7 * var(--u));
+}
+
+.ct-details [data-link] p {
+  margin-top: calc(9 * var(--u));
+  color: #232b27;
+  font-weight: 500;
+}
+
+.ct-details a {
+  text-underline-offset: 4px;
+  transition: color 0.25s ease;
+}
+
+.ct-details a:hover {
+  color: var(--ct-green);
+  text-decoration: underline;
+}
+
+/* Form */
+#enquiry {
+  scroll-margin-top: calc(var(--header-height) + 2rem);
+}
+
+.ct .ct-title {
+  margin-top: calc(2 * var(--u));
+  color: var(--ct-green);
+  font-size: calc(39.6 * var(--u));
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.045em;
+}
+
+.ct-message #enquiry > p {
+  margin-top: calc(5 * var(--u));
+  font-size: max(14px, 17.25 * var(--u));
+  line-height: 1.5;
+}
+
+.ct-form {
+  margin-top: calc(29 * var(--u));
+}
+
+.ct-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: calc(19.5 * var(--u));
+}
+
+.ct-wide {
+  grid-column: 1 / -1;
+  margin-top: calc(7 * var(--u));
+}
+
+.ct-field {
+  position: relative;
+}
+
+.ct-field :is(input, textarea) {
+  display: block;
+  width: 100%;
+  height: calc(54.5 * var(--u));
+  padding-inline: calc(19 * var(--u));
+  border: 1px solid #d4ddd6;
+  border-radius: calc(12 * var(--u));
+  outline: none;
+  scroll-margin-block: calc(var(--header-height) + 2.5rem) 5rem;
+  background: #fff;
+  color: #171c19;
+  font-size: max(14px, 17.2 * var(--u));
+  line-height: 1.5;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ct-field textarea {
+  height: calc(170 * var(--u));
+  min-height: 7rem;
+  padding-block: calc(24 * var(--u)) calc(14 * var(--u));
+  resize: vertical;
+}
+
+.ct-field textarea::placeholder {
+  color: #626b66;
+  opacity: 1;
+}
+
+.ct-field :is(input, textarea):hover {
+  border-color: #a9bdb0;
+}
+
+.ct-field :is(input, textarea):focus {
+  border-color: var(--ct-green);
+  box-shadow: 0 0 0 3px rgba(0, 85, 47, 0.13);
+}
+
+/* The label rests in the empty field and moves into the border once it is used. */
+.ct-field label {
+  position: absolute;
+  top: 0;
+  left: calc(14 * var(--u));
+  max-width: calc(100% - 28 * var(--u));
+  padding-inline: calc(8 * var(--u));
+  background: #fff;
+  color: #171c19;
+  font-size: max(12px, 14.4 * var(--u));
+  font-weight: 500;
+  line-height: 1.4;
+  pointer-events: none;
+  transform-origin: left;
+  translate: 0 -50%;
+  transition: top 0.22s cubic-bezier(0.22, 1, 0.36, 1), left 0.22s cubic-bezier(0.22, 1, 0.36, 1), font-size 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.22s ease;
+}
+
+.ct-field-message label {
+  top: calc(8 * var(--u));
+}
+
+.ct-field input:placeholder-shown:not(:focus) + label {
+  top: 50%;
+  left: calc(12 * var(--u));
+  color: #59625d;
+  font-size: max(14px, 17.2 * var(--u));
+  font-weight: 400;
+}
+
+.ct-field :is(input, textarea)[aria-invalid="true"] {
+  border-color: var(--ct-red);
+}
+
+.ct-field :is(input, textarea)[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px rgba(198, 40, 40, 0.13);
+}
+
+.ct-field [aria-invalid="true"] + label,
+.ct-field input[aria-invalid="true"]:placeholder-shown:not(:focus) + label {
+  color: var(--ct-red);
+}
+
+.ct-error {
+  overflow: hidden;
+}
+
+.ct-error p {
+  padding: 0.375rem 0.125rem 0;
+  color: var(--ct-red);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.ct-trap {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.ct-submit {
+  display: inline-flex;
+  min-width: calc(200 * var(--u));
+  height: calc(58 * var(--u));
+  align-items: center;
+  justify-content: center;
+  gap: calc(14 * var(--u));
+  margin-top: calc(24 * var(--u));
+  padding-inline: calc(33 * var(--u));
+  border-radius: 999px;
+  background: var(--ct-green);
+  color: #fff;
+  cursor: pointer;
+  font-size: max(14.5px, 16.9 * var(--u));
+  font-weight: 600;
+  transition: background-color 0.3s ease, scale 0.3s ease, box-shadow 0.3s ease;
+}
+
+.ct-submit:hover {
+  background: #00401f;
+  box-shadow: 0 8px 20px rgba(0, 64, 31, 0.24);
+}
+
+.ct-submit:active {
+  scale: 0.98;
+}
+
+.ct-submit:disabled {
+  cursor: progress;
+  opacity: 0.82;
+}
+
+.ct-submit svg {
+  width: calc(19 * var(--u));
+  height: calc(19 * var(--u));
+}
+
+.ct-submit svg:not(.animate-spin) {
+  transition: translate 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ct-submit:hover svg:not(.animate-spin) {
+  translate: 4px 0;
+}
+
+.ct-result {
+  overflow: hidden;
+}
+
+.ct-result p {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1.125rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid #b9dcc6;
+  border-radius: 0.75rem;
+  background: #ecf7f0;
+  color: #1d4a31;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.ct-result svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+}
+
+.ct-result strong {
+  font-weight: 600;
+}
+
+.ct-result a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ct-result[data-failed] p {
+  border-color: #f0c4c4;
+  background: #fdf1f1;
+  color: #7f1d1d;
+}
+
+/* Map and visit */
+.ct-side {
+  display: grid;
+  gap: calc(24 * var(--u));
+}
+
+.ct-map {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 1px solid #e4ece6;
+  border-radius: calc(20 * var(--u));
+  aspect-ratio: 386 / 262;
+  background: #f1f0e8;
+  box-shadow: 0 2px 5px rgba(18, 44, 31, 0.07);
+}
+
+.ct-map img {
+  object-fit: cover;
+  transition: scale 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ct-map:hover img {
+  scale: 1.05;
+}
+
+.ct-pin {
+  position: absolute;
+  top: 33%;
+  left: calc(50% - 13 * var(--u));
+  width: calc(22 * var(--u));
+  color: var(--ct-green);
+}
+
+.ct-map-label {
+  position: absolute;
+  top: 51%;
+  right: 0;
+  left: 0;
+  width: fit-content;
+  margin-inline: auto;
+  padding: calc(9 * var(--u)) calc(19 * var(--u));
+  border-radius: calc(20 * var(--u));
+  background: #fff;
+  box-shadow: 0 3px 8px rgba(18, 44, 31, 0.16);
+  color: #141a17;
+  font-size: max(12.5px, 15.8 * var(--u));
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ct-visit {
+  display: flex;
+  gap: calc(17 * var(--u));
+  padding: calc(31 * var(--u)) calc(24 * var(--u)) calc(29 * var(--u)) calc(28 * var(--u));
+}
+
+.ct .ct-visit h2 {
+  margin-top: calc(1 * var(--u));
+  font-size: max(16px, 19.6 * var(--u));
+}
+
+.ct-visit p {
+  margin-top: calc(9 * var(--u));
+}
+
+.ct-visit a {
+  display: inline-flex;
+  height: calc(45 * var(--u));
+  align-items: center;
+  gap: calc(11 * var(--u));
+  margin-top: calc(19 * var(--u));
+  padding-inline: calc(20 * var(--u));
+  border: max(1px, 1.3 * var(--u)) solid var(--ct-green);
+  border-radius: 999px;
+  color: var(--ct-green);
+  font-size: max(13.5px, 15.4 * var(--u));
+  font-weight: 600;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.ct-visit a:hover {
+  background: var(--ct-green);
+  color: #fff;
+}
+
+.ct-visit a svg {
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+}
+
+/* Small laptop and tablet: details beside the map, with the form below at full width. */
+@media (max-width: 1199px) {
+  .ct-grid {
+    width: calc(100% - 2 * var(--ab-gutter));
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+    gap: 2.5rem 1.5rem;
+    padding-block: 4.5rem;
+    font-size: 0.9375rem;
+  }
+
+  .ct-message {
+    order: 1;
+    grid-column: 1 / -1;
+  }
+
+  .ct-details {
+    padding: 2rem;
+  }
+
+  .ct-details ul {
+    height: 100%;
+    align-content: space-between;
+  }
+
+  .ct-side {
+    gap: 1.5rem;
+    grid-template-rows: auto 1fr;
+  }
+
+  .ct-visit {
+    height: 100%;
+    padding: 1.75rem;
+  }
+
+  .ct-icon {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .ct .ct-title {
+    font-size: 2.25rem;
+  }
+
+  .ct-field :is(input, textarea),
+  .ct-field input:placeholder-shown:not(:focus) + label {
+    font-size: 1rem; /* Smaller text makes phones zoom in on focus. */
+  }
+
+  .ct-field input {
+    height: 3.375rem;
+  }
+
+  .ct-field textarea {
+    height: 11rem;
+    padding-block: 1.375rem 0.75rem;
+  }
+
+  .ct-field label {
+    font-size: 0.8125rem;
+  }
+
+  .ct-fields {
+    gap: 1.25rem;
+  }
+
+  .ct-submit {
+    height: 3.375rem;
+    font-size: 1rem;
+  }
+
+  .ct-visit a {
+    height: 2.75rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .ct-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+    padding-block: 3.5rem;
+  }
+
+  .ct-message {
+    order: 0;
+  }
+
+  .ct-details,
+  .ct-visit {
+    padding: 1.5rem 1.25rem;
+  }
+
+  .ct-details ul {
+    gap: 1.625rem;
+  }
+
+  .ct .ct-title {
+    font-size: 2rem;
+  }
+
+  .ct-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ct-submit {
+    width: 100%;
+  }
+
+  .pd-hero.ct-hero .ab-hero-copy {
+    bottom: 3rem;
+  }
+}

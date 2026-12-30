@@ -2,10 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, MotionConfig, useScroll, useSpring } from "motion/react";
 import { ChevronDown, Mail, MapPin, Menu, Phone, Search, X } from "lucide-react";
 import { createContext, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { siteAssets } from "@/data/site-assets";
+import { MobileProductMenu, ProductMenu } from "./product-menu";
 import { ScrollIndicator } from "./scroll-indicator";
 
 const navItems = ["Home", "About Us", "Products", "Industries Served", "Become a Distributor", "Private Labelling", "Gallery", "Contact Us"];
@@ -76,10 +78,10 @@ const footerQuickLinks = [
   ["Become a Distributor", "#contact"],
   ["About Us", "/about-us"],
   ["Private Labelling", "#contact"],
-  ["Our Brands / Products", "#products"],
+  ["Our Brands / Products", "/products"],
   ["Global Presence", "#reach"],
   ["Industries Served", "#contact"],
-  ["Contact Us", "#contact"],
+  ["Contact Us", "/contact-us"],
 ] as const;
 
 function YoutubeMark() {
@@ -123,12 +125,14 @@ const footerSocials = [
   [FacebookMark, "Facebook"],
 ] as const;
 
-export type SitePage = "home" | "about";
+export type SitePage = "home" | "about" | "products" | "contact";
 const CurrentPage = createContext<SitePage>("home");
 
 // Sections of the home page that light up their menu item while scrolling.
 const navTargets: Record<string, string> = { Home: "#home", "About Us": "#about", Products: "#products", "Contact Us": "#contact" };
-const navHref = (item: string) => item === "About Us" ? "/about-us" : navTargets[item] ?? "#contact";
+const navPages: Record<string, string> = { "About Us": "/about-us", Products: "/products", "Contact Us": "/contact-us" };
+const navHref = (item: string) => navPages[item] ?? navTargets[item] ?? "#contact";
+const pageNavItem: Record<SitePage, string> = { home: "Home", about: "About Us", products: "Products", contact: "Contact Us" };
 
 // The footer (#contact) is on every page. Other sections live on the home page.
 function resolveHref(href: string, page: SitePage) {
@@ -172,7 +176,7 @@ function Navbar({ ready }: { ready: boolean }) {
   const page = useContext(CurrentPage);
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [active, setActive] = useState<string | undefined>(page === "about" ? "About Us" : "Home");
+  const [active, setActive] = useState<string | undefined>(pageNavItem[page]);
 
   useEffect(() => {
     if (!open) return;
@@ -212,20 +216,25 @@ function Navbar({ ready }: { ready: boolean }) {
         <div className="mx-auto flex h-full w-[min(calc(100%-3rem),1520px)] items-center justify-between gap-6 lg:w-[min(calc(100%-6rem),1520px)]">
           <Logo />
           <nav className="hidden items-center gap-[clamp(1rem,1.5vw,1.875rem)] xl:flex" aria-label="Main navigation">
-            {navItems.map((item, index) => (
-              <MotionLink
-                key={item}
-                initial={false}
-                animate={{ opacity: ready ? 1 : 0, y: ready ? 0 : -8 }}
-                transition={reduce ? { duration: 0 } : { duration: 0.45, delay: ready ? index * 0.035 : 0 }}
-                href={resolveHref(navHref(item), page)}
-                aria-current={active === item ? (page === "about" ? "page" : "location") : undefined}
-                className="site-nav-link"
-              >
-                {item}
-                {[1, 2, 3].includes(index) && <ChevronDown size={12} strokeWidth={2.25} aria-hidden="true" className="opacity-60" />}
-              </MotionLink>
-            ))}
+            {navItems.map((item, index) => {
+              const link = (menu?: { open: boolean; id: string }) => (
+                <MotionLink
+                  key={item}
+                  initial={false}
+                  animate={{ opacity: ready ? 1 : 0, y: ready ? 0 : -8 }}
+                  transition={reduce ? { duration: 0 } : { duration: 0.45, delay: ready ? index * 0.035 : 0 }}
+                  href={resolveHref(navHref(item), page)}
+                  aria-current={active === item ? (page === "home" ? "location" : "page") : undefined}
+                  aria-expanded={menu?.open}
+                  aria-controls={menu?.open ? menu.id : undefined}
+                  className="site-nav-link"
+                >
+                  {item}
+                  {[1, 2, 3].includes(index) && <ChevronDown size={12} strokeWidth={2.25} aria-hidden="true" className="site-nav-chevron" />}
+                </MotionLink>
+              );
+              return item === "Products" ? <ProductMenu key={item} reduce={reduce}>{link}</ProductMenu> : link();
+            })}
           </nav>
           <div className="flex shrink-0 items-center gap-2.5">
             <button aria-label="Search" className="site-icon-button hidden md:grid"><Search size={18} /></button>
@@ -240,20 +249,23 @@ function Navbar({ ready }: { ready: boolean }) {
             <div className="mx-auto flex min-h-full w-[min(calc(100%-3rem),1520px)] flex-col pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:w-[min(calc(100%-6rem),1520px)]">
               <div className="flex h-[var(--header-height)] shrink-0 items-center justify-between"><div onClick={() => setOpen(false)}><Logo /></div><button autoFocus onClick={() => setOpen(false)} aria-label="Close navigation" className="site-icon-button grid"><X size={21} /></button></div>
               <nav className="my-auto flex flex-col py-4" aria-label="Mobile navigation">
-                {navItems.map((item, index) => (
-                  <MotionLink
-                    key={item}
-                    href={resolveHref(navHref(item), page)}
-                    aria-current={active === item ? (page === "about" ? "page" : "location") : undefined}
-                    onClick={() => setOpen(false)}
-                    initial={reduce ? false : { opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={reduce ? { duration: 0 } : { duration: 0.32, delay: 0.08 + index * 0.04, ease: easeOut }}
-                    className="display-font flex min-h-13 items-center border-b border-white/10 py-2 text-[22px] leading-tight transition-colors duration-200 hover:text-[#e3f56b] aria-[current]:text-[#e3f56b] sm:min-h-15 sm:text-[26px]"
-                  >
-                    {item}
-                  </MotionLink>
-                ))}
+                {navItems.map((item, index) => {
+                  const link = (
+                    <MotionLink
+                      key={item}
+                      href={resolveHref(navHref(item), page)}
+                      aria-current={active === item ? (page === "home" ? "location" : "page") : undefined}
+                      onClick={() => setOpen(false)}
+                      initial={reduce ? false : { opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={reduce ? { duration: 0 } : { duration: 0.32, delay: 0.08 + index * 0.04, ease: easeOut }}
+                      className="site-mobile-link display-font flex min-h-13 items-center border-b border-white/10 py-2 text-[22px] leading-tight transition-colors duration-200 hover:text-[#e3f56b] aria-[current]:text-[#e3f56b] sm:min-h-15 sm:text-[26px]"
+                    >
+                      {item}
+                    </MotionLink>
+                  );
+                  return item === "Products" ? <MobileProductMenu key={item} reduce={reduce} onNavigate={() => setOpen(false)}>{link}</MobileProductMenu> : link;
+                })}
               </nav>
               <CallLink full className="w-fit shrink-0" />
             </div>
@@ -342,7 +354,7 @@ function Loader({ onComplete }: { onComplete: () => void }) {
 
 // Back and forward return to where the visitor was. The pinned film rebuilds
 // its scroll scene on arrival, which would otherwise reset the page to the top.
-const lastScroll: Partial<Record<SitePage, number>> = {};
+const lastScroll: Record<string, number> = {};
 let traversedAt = -Infinity;
 if (typeof window !== "undefined") {
   // Captured, because the router swaps the page inside its own popstate handler.
@@ -350,23 +362,24 @@ if (typeof window !== "undefined") {
 }
 const justTraversed = () => performance.now() - traversedAt < 1500;
 
-function useScrollMemory(page: SitePage) {
+function useScrollMemory() {
+  const pathname = usePathname();
   // A layout effect stops listening before the router scrolls the next page to the top.
   useLayoutEffect(() => {
     let frame = 0;
-    const saved = lastScroll[page];
+    const saved = lastScroll[pathname];
     if (justTraversed() && saved) {
       frame = requestAnimationFrame(() => {
         frame = requestAnimationFrame(() => window.scrollTo({ top: saved, behavior: "instant" }));
       });
     }
-    const remember = () => { if (!justTraversed()) lastScroll[page] = window.scrollY; };
+    const remember = () => { if (!justTraversed()) lastScroll[pathname] = window.scrollY; };
     window.addEventListener("scroll", remember, { passive: true });
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", remember);
     };
-  }, [page]);
+  }, [pathname]);
 }
 
 // Everything the pages share: intro, header, scroll progress and footer.
@@ -375,7 +388,7 @@ export function SiteShell({ page, children }: {
   children: (state: { ready: boolean; reduceMotion: boolean }) => ReactNode;
 }) {
   const [ready, setReady] = useState(introPlayed);
-  useScrollMemory(page);
+  useScrollMemory();
   const { scrollYProgress } = useScroll();
   const scrollProgress = useSpring(scrollYProgress, { stiffness: 120, damping: 30, restDelta: 0.001 });
   // A single subscription keeps the initial HTML and first client render identical.

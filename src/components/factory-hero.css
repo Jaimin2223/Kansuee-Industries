@@ -1,0 +1,67 @@
+/* Factory photo behind the shared inner-page hero (see about-us.css). */
+/* The photo darkens towards the copy. */
+.pd-hero::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(6, 14, 11, 0.66), rgba(6, 14, 11, 0.52) 14.5%, rgba(6, 14, 11, 0.27) 29%, rgba(6, 14, 11, 0.07) 44%, transparent 58%), rgba(6, 20, 14, 0.05);
+  content: "";
+  pointer-events: none;
+}
+
+.pd-hero .ab-hero-copy {
+  z-index: 2;
+  bottom: calc(108 * var(--u));
+}
+
+.pd-hero .ab-hero-text {
+  max-width: calc(640 * var(--u));
+  line-height: 1.57;
+}
+
+.pd-hero .ab-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(14 * var(--u));
+  margin-top: calc(26 * var(--u));
+}
+
+.pd-hero .ab-hero-button {
+  margin-top: 0;
+}
+
+.pd-hero .pd-hero-button {
+  width: calc(295 * var(--u));
+  background: #fff;
+}
+
+.pd-hero .pd-hero-button:hover {
+  background: #eaf3ec;
+}
+
+/* Tablet and phone */
+@media (max-width: 1023px) {
+  .pd-hero::before {
+    background: linear-gradient(90deg, rgba(6, 14, 11, 0.68), rgba(6, 14, 11, 0.45) 60%, rgba(6, 14, 11, 0.2));
+  }
+
+  .pd-hero .ab-hero-text {
+    max-width: 34rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .pd-hero .ab-hero-copy {
+    bottom: 3rem;
+  }
+
+  .pd-hero .ab-hero-actions {
+    gap: 0.75rem;
+  }
+
+  .pd-hero .ab-hero-button {
+    width: 100%;
+    max-width: 20rem;
+    font-size: 0.9375rem;
+  }
+}

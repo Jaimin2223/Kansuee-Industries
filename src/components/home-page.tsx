@@ -11,15 +11,15 @@ import {
   Truck,
   Users,
 } from "lucide-react";
-import gsap from "gsap";
-import { useContext, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { siteAssets } from "@/data/site-assets";
 import { DivisionTabs, type Division } from "./division-tabs";
+import { HoverTilt } from "./hover-tilt";
 import { MissionStory } from "./mission-story";
 import { PinnedFactoryFilm } from "./pinned-factory-film";
 import type { TapeModel } from "./product-tape-preview";
-import { useScrollScene } from "./scroll-scene";
 import { easeOut, PageReady, Reveal, RisingTitle, shell, SiteShell, useReducedMotion, viewport } from "./site-shell";
+import { SupplyMap } from "./supply-map";
 
 const poppins = Poppins({ subsets: ["latin"], weight: ["400"], display: "swap" });
 const ProductTapePreview = dynamic(() => import("./product-tape-preview"), { ssr: false });
@@ -364,22 +364,6 @@ function Stats() {
   );
 }
 
-function HoverTilt({ children }: { children: ReactNode }) {
-  const reduce = useReducedMotion();
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-  const rotateX = useSpring(x, { stiffness: 180, damping: 22 });
-  const rotateY = useSpring(y, { stiffness: 180, damping: 22 });
-  function move(event: PointerEvent<HTMLDivElement>) {
-    if (reduce || event.pointerType !== "mouse") return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    x.set(-((event.clientY - bounds.top) / bounds.height - 0.5) * 8);
-    y.set(((event.clientX - bounds.left) / bounds.width - 0.5) * 8);
-  }
-  function reset() { x.set(0); y.set(0); }
-  return <motion.div className="h-full" onPointerMove={move} onPointerLeave={reset} style={reduce ? { transform: "none" } : { transformPerspective: 1100, rotateX, rotateY }}>{children}</motion.div>;
-}
-
 type Product = { title: string; image: string; description: string; tapeModel?: TapeModel };
 
 function ProductVisual({ product, active }: { product: Product; active: boolean }) {
@@ -467,34 +451,7 @@ function Products() {
 const MotionImage = motion.create(Image);
 
 // Illustrative regions aligned to the pins in container-map.png.
-// Each route curves from the Ahmedabad pin at (644, 252) to the region's pin.
-const supplyRegions = [
-  { name: "Middle East", x: 600, y: 230, route: "Q622 268 600 249" },
-  { name: "United Kingdom", x: 456, y: 140, route: "Q540 262 456 160" },
-  { name: "Southeast Asia", x: 727, y: 312, route: "Q706 262 727 331" },
-  { name: "Southern Africa", x: 530, y: 408, route: "Q560 316 530 425" },
-  { name: "Canada", x: 264, y: 175, route: "Q446 316 264 196" },
-  { name: "Australia", x: 850, y: 430, route: "Q792 272 850 452" },
-];
-
-function buildRoutes(root: HTMLElement) {
-  const select = gsap.utils.selector(root);
-  return gsap.timeline({
-    defaults: { ease: "none" },
-    scrollTrigger: { trigger: root, start: "top 55%", end: "bottom 78%", scrub: 0.6, invalidateOnRefresh: true },
-  })
-    .fromTo(select("[data-route]"), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.5, stagger: 0.1 }, 0)
-    .fromTo(select("[data-region]"), { opacity: 0 }, { opacity: 1, duration: 0.2, stagger: 0.1 }, 0.35);
-}
-
 function Reach() {
-  const reduce = useReducedMotion();
-  const mapRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: mapRef, offset: ["start end", "end start"] });
-  const mapScale = useTransform(scrollYProgress, [0, 0.42], [0.86, 1]);
-  const mapY = useTransform(scrollYProgress, [0, 0.42], [48, 0]);
-  const mapOpacity = useTransform(scrollYProgress, [0, 0.28], [0, 1]);
-  useScrollScene(mapRef, reduce, buildRoutes);
   return (
     <section id="reach" className="section-space relative overflow-hidden bg-white">
       <div className={`${shell} grid items-center gap-10 lg:grid-cols-[minmax(0,0.38fr)_minmax(0,1fr)] lg:gap-8`}>
@@ -507,57 +464,7 @@ function Reach() {
           </Reveal>
         </div>
 
-        <div className="min-w-0">
-          <div ref={mapRef} className="relative aspect-[977/550]">
-            <motion.div className="absolute inset-0" style={reduce ? { scale: 1, y: 0, opacity: 1 } : { scale: mapScale, y: mapY, opacity: mapOpacity }}>
-              <Image
-                src={siteAssets.map}
-                alt="Global manufacturing and supply location map"
-                fill
-                sizes="(max-width:1024px) 100vw, 72vw"
-                className="object-contain object-center"
-              />
-              <svg
-                viewBox="0 0 977 550"
-                className="pointer-events-none absolute inset-0 h-full w-full"
-                role="img"
-                aria-label="Illustrative supply regions: Canada, United Kingdom, Middle East, Southeast Asia, Southern Africa and Australia. Manufacturing base in Ahmedabad."
-              >
-                {supplyRegions.map(({ name, route }) => (
-                  <path key={name} data-route d={`M644 252 ${route}`} pathLength={1} strokeDasharray={1} fill="none" stroke="#005438" strokeWidth={2} />
-                ))}
-                {supplyRegions.map(({ name, x, y }) => {
-                  const width = Math.max(name.length * 8 + 16, 114);
-                  return (
-                    <g key={name} data-region className="hidden sm:block" transform={`translate(${x - width / 2}, ${y + 21})`}>
-                      <rect width={width} height={42} rx={6} fill="white" stroke="#dce7df" />
-                      <text x={width / 2} y={17} textAnchor="middle" fill="#174631" fontSize={13} fontWeight={700} fontFamily="var(--font-manrope), sans-serif">{name}</text>
-                      <text x={width / 2} y={33} textAnchor="middle" fill="#59615c" fontSize={11.5} fontFamily="var(--font-manrope), sans-serif">Supply Locations</text>
-                    </g>
-                  );
-                })}
-              </svg>
-            </motion.div>
-          </div>
-          <ul className="mt-5 flex flex-wrap gap-2 sm:hidden">
-            {supplyRegions.map(({ name }) => <li key={name} className="rounded-full border border-[#dce7df] bg-[var(--mist)] px-3.5 py-1.5 text-[13px] font-semibold text-[#174631]">{name}</li>)}
-          </ul>
-          <Reveal className="mt-5 flex flex-wrap items-center gap-x-7 gap-y-3 text-[13px] text-[#425149]">
-            <span className="flex items-center gap-2.5">
-              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[rgba(0,107,63,1)]">
-                <Image src={siteAssets.reachIcons.supply} alt="" width={8} height={10} className="h-[12px] w-[9px] object-contain" />
-              </span>
-              Manufacturing Base
-            </span>
-            <span className="flex items-center gap-2.5">
-              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[rgba(253,203,8,1)]">
-                <Image src={siteAssets.reachIcons.manufacturing} alt="" width={8} height={10} className="h-[12px] w-[9px] object-contain" />
-              </span>
-              Supply Locations
-            </span>
-            <span className="text-xs text-[#6e7772] lg:ml-auto">Illustrative network pins – locations to be confirmed.</span>
-          </Reveal>
-        </div>
+        <SupplyMap />
       </div>
     </section>
   );

@@ -153,6 +153,158 @@ a:focus-visible {
   scale: 1 1;
 }
 
+.site-nav-chevron {
+  opacity: 0.6;
+  transition: rotate 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Products menu */
+.site-menu {
+  position: relative;
+}
+
+.site-menu[data-open="true"] .site-nav-chevron {
+  rotate: 180deg;
+}
+
+.site-menu[data-open="true"] .site-nav-link {
+  color: #fff;
+}
+
+.site-menu[data-open="true"] .site-nav-link::after {
+  scale: 1 1;
+}
+
+/* Starts at the link, so the pointer never crosses a gap on its way down. */
+.site-menu-drop {
+  position: absolute;
+  top: 100%;
+  left: -1.25rem;
+  padding-top: calc((var(--header-height) - 44px) / 2);
+}
+
+.site-menu-panel {
+  min-width: 13rem;
+  padding: 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.875rem;
+  background: #13281e;
+  box-shadow: 0 20px 44px rgba(4, 16, 10, 0.34);
+}
+
+.site-menu-panel > li {
+  position: relative;
+}
+
+.site-menu-side {
+  position: absolute;
+  top: -0.5rem;
+  left: 100%;
+  padding-left: 0.875rem;
+}
+
+.site-menu-side .site-menu-panel {
+  min-width: 17.5rem;
+}
+
+.site-menu-panel a {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.5rem;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.site-menu-panel a[aria-current] {
+  color: #d5ee2f;
+}
+
+.site-menu-panel a:hover,
+.site-menu-panel a:focus-visible,
+.site-menu-panel a[aria-expanded="true"] {
+  background: rgb(187, 215, 1);
+  color: #13211b;
+}
+
+/* Products menu on phones and tablets */
+.site-tree-row {
+  display: flex;
+  align-items: center;
+}
+
+.site-tree > .site-tree-row {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.site-tree-row > a {
+  flex: 1;
+}
+
+.site-tree-row > .site-mobile-link {
+  border-bottom: 0;
+}
+
+.site-tree-row > button {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  place-items: center;
+  margin-right: -0.5rem;
+  color: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+}
+
+.site-tree-row > button svg {
+  transition: rotate 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.site-tree-row > button[aria-expanded="true"] {
+  color: #e3f56b;
+}
+
+.site-tree-row > button[aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+
+.site-tree-divisions {
+  padding: 0.25rem 0 0.5rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.site-tree-division a {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.site-tree-division ul {
+  margin-bottom: 0.5rem;
+  padding-left: 0.875rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.site-tree-division li a {
+  min-height: 2.75rem;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.site-tree-division a:is(:hover, [aria-current]) {
+  color: #e3f56b;
+}
+
 .site-icon-button {
   width: 44px;
   height: 44px;
